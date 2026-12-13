@@ -1,0 +1,11 @@
+<!-- Windows Sandbox yapılandırması. ÇİFT TIKLAMADAN ÖNCE docs/ISOLATED-TESTING.md dosyasını okuyun.
+     Ağ kapalı, GPU sanallaştırma kapalı. C:\ShiftTraceTest\packages salt-okunur, C:\ShiftTraceTest\results yazılabilir (BOŞ bir klasör olmalı). -->
+<Configuration>
+  <VGpu>Disable</VGpu>
+  <Networking>Disable</Networking>
+  <ClipboardRedirection>Disable</ClipboardRedirection>
+  <MappedFolders>
+    <MappedFolder><HostFolder>C:\ShiftTraceTest\packages</HostFolder><SandboxFolder>C:\ShiftTraceTest\packages</SandboxFolder><ReadOnly>true</ReadOnly></MappedFolder>
+    <MappedFolder><HostFolder>C:\ShiftTraceTest\results</HostFolder><SandboxFolder>C:\ShiftTraceTest\results</SandboxFolder><ReadOnly>false</ReadOnly></MappedFolder>
+  </MappedFolders>
+</Configuration>

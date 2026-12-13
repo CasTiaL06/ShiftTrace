@@ -1,0 +1,128 @@
+{
+  "status": "PASS",
+  "results": [
+    {
+      "Name": "source-scan",
+      "Executed": true,
+      "NotExecutedReason": null,
+      "Findings": [
+        {
+          "Check": "source-scan",
+          "Severity": 0,
+          "Location": "tools/ShiftTrace.Simulator/ScenarioRunner.cs:168",
+          "Message": "\u0027Process.Start\u0027 politika istisnas\u0131yla izinli (tools/ShiftTrace.Simulator)"
+        },
+        {
+          "Check": "source-scan",
+          "Severity": 0,
+          "Location": "-",
+          "Message": "27 kaynak dosyas\u0131 tarand\u0131."
+        }
+      ]
+    },
+    {
+      "Name": "dependencies",
+      "Executed": true,
+      "NotExecutedReason": null,
+      "Findings": [
+        {
+          "Check": "dependencies",
+          "Severity": 0,
+          "Location": "Microsoft.NET.Test.Sdk",
+          "Message": "[17.13.0] \u00B7 MIT \u00B7 yaln\u0131zca test \u00B7 Test \u00E7al\u0131\u015Ft\u0131r\u0131c\u0131 altyap\u0131s\u0131 (yaln\u0131zca test projeleri)."
+        },
+        {
+          "Check": "dependencies",
+          "Severity": 0,
+          "Location": "xunit",
+          "Message": "[2.9.3] \u00B7 Apache-2.0 \u00B7 yaln\u0131zca test \u00B7 Birim test \u00E7er\u00E7evesi (yaln\u0131zca test projeleri)."
+        },
+        {
+          "Check": "dependencies",
+          "Severity": 0,
+          "Location": "xunit.runner.visualstudio",
+          "Message": "[3.0.2] \u00B7 Apache-2.0 \u00B7 yaln\u0131zca test \u00B7 dotnet test i\u00E7in xunit bulucu (yaln\u0131zca test projeleri)."
+        },
+        {
+          "Check": "dependencies",
+          "Severity": 0,
+          "Location": "-",
+          "Message": "Lisans de\u011Ferleri politikadaki insan incelemesinden gelir; otomatik do\u011Frulanmad\u0131. Ge\u00E7i\u015Fli ba\u011F\u0131ml\u0131l\u0131k ve g\u00FCvenlik a\u00E7\u0131\u011F\u0131 kontrol\u00FC: scripts/audit.ps1 (dotnet list package)."
+        }
+      ]
+    },
+    {
+      "Name": "binary-scan",
+      "Executed": true,
+      "NotExecutedReason": null,
+      "Findings": [
+        {
+          "Check": "binary-scan",
+          "Severity": 0,
+          "Location": "/tmp/auditbin/probe/ShiftTrace.ProbePlatformCheck.dll",
+          "Message": "P/Invoke: user32.dll!SetWinEventHook"
+        },
+        {
+          "Check": "binary-scan",
+          "Severity": 0,
+          "Location": "/tmp/auditbin/probe/ShiftTrace.ProbePlatformCheck.dll",
+          "Message": "P/Invoke: user32.dll!UnhookWinEvent"
+        },
+        {
+          "Check": "binary-scan",
+          "Severity": 0,
+          "Location": "/tmp/auditbin/probe/ShiftTrace.ProbePlatformCheck.dll",
+          "Message": "P/Invoke: user32.dll!GetWindowThreadProcessId"
+        },
+        {
+          "Check": "binary-scan",
+          "Severity": 0,
+          "Location": "/tmp/auditbin/probe/ShiftTrace.ProbePlatformCheck.dll",
+          "Message": "P/Invoke: user32.dll!GetForegroundWindow"
+        },
+        {
+          "Check": "binary-scan",
+          "Severity": 0,
+          "Location": "/tmp/auditbin/probe/ShiftTrace.ProbePlatformCheck.dll",
+          "Message": "P/Invoke: user32.dll!GetMessageW"
+        },
+        {
+          "Check": "binary-scan",
+          "Severity": 0,
+          "Location": "/tmp/auditbin/probe/ShiftTrace.ProbePlatformCheck.dll",
+          "Message": "P/Invoke: user32.dll!PeekMessageW"
+        },
+        {
+          "Check": "binary-scan",
+          "Severity": 0,
+          "Location": "/tmp/auditbin/probe/ShiftTrace.ProbePlatformCheck.dll",
+          "Message": "P/Invoke: user32.dll!TranslateMessage"
+        },
+        {
+          "Check": "binary-scan",
+          "Severity": 0,
+          "Location": "/tmp/auditbin/probe/ShiftTrace.ProbePlatformCheck.dll",
+          "Message": "P/Invoke: user32.dll!DispatchMessageW"
+        },
+        {
+          "Check": "binary-scan",
+          "Severity": 0,
+          "Location": "/tmp/auditbin/probe/ShiftTrace.ProbePlatformCheck.dll",
+          "Message": "P/Invoke: user32.dll!PostThreadMessageW"
+        },
+        {
+          "Check": "binary-scan",
+          "Severity": 0,
+          "Location": "/tmp/auditbin/probe/ShiftTrace.ProbePlatformCheck.dll",
+          "Message": "P/Invoke: kernel32.dll!GetCurrentThreadId"
+        },
+        {
+          "Check": "binary-scan",
+          "Severity": 0,
+          "Location": "-",
+          "Message": "3 ikili dosya incelendi."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Gerçek bir Windows masaüstü oturumu gerektirir. CI'da çalıştırılmaz (bkz. docs/ISOLATED-TESTING.md). -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>ShiftTrace.Tests.WindowsIntegration</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\ShiftTrace.Core\ShiftTrace.Core.csproj" />
+    <ProjectReference Include="..\..\src\ShiftTrace.Platform.Windows\ShiftTrace.Platform.Windows.csproj" />
+  </ItemGroup>
+</Project>

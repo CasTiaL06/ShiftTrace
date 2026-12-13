@@ -1,0 +1,31 @@
+{
+  "forbiddenSourceTokens": [
+    "OpenProcess", "NtOpenProcess", "OpenProcessToken", "QueryFullProcessImageName", "GetModuleFileNameEx", "ReadProcessMemory", "WriteProcessMemory",
+    "VirtualAllocEx", "VirtualProtectEx", "CreateRemoteThread", "NtCreateThreadEx", "QueueUserAPC", "SetThreadContext", "SuspendThread",
+    "SetWindowsHookEx", "WH_KEYBOARD_LL", "WH_MOUSE_LL", "RegisterRawInputDevices", "GetRawInputData", "GetAsyncKeyState", "GetKeyboardState",
+    "WINEVENT_INCONTEXT", "SendInput", "keybd_event", "mouse_event", "SendKeys",
+    "SetForegroundWindow", "SwitchToThisWindow", "ShowWindow", "ShowWindowAsync", "BringWindowToTop", "PostMessage", "SendMessage", "SendMessageTimeout",
+    "LoadLibrary", "LoadLibraryEx", "GetProcAddress", "NativeLibrary", "GetDelegateForFunctionPointer",
+    "CopyFromScreen", "PrintWindow", "BitBlt", "ManagementObjectSearcher", "ManagementEventWatcher", "TraceEventSession", "AutomationElement",
+    "Process.GetProcesses", "Process.GetProcessById", "Process.GetProcessesByName", "Process.GetCurrentProcess", "Process.Start", "MainModule"
+  ],
+  "forbiddenManagedMembers": [
+    "Process::GetProcesses", "Process::GetProcessById", "Process::GetProcessesByName", "Process::GetCurrentProcess", "Process::Start",
+    "NativeLibrary::*", "Marshal::GetDelegateForFunctionPointer", "SendKeys::*", "ManagementObjectSearcher::*", "Graphics::CopyFromScreen"
+  ],
+  "forbiddenImports": [ "NtQuerySystemInformation", "NtQueryInformationProcess", "DeviceIoControl", "CreateServiceW", "StartServiceW", "NtLoadDriver" ],
+  "allow": [
+    { "project": "tools/ShiftTrace.Simulator", "api": "Process.Start", "reason": "Simülatör YALNIZCA kendi test alt süreçlerini (kendi exe'sini) başlatır; PID'ler manifeste yazılır. Süreç numaralandırma API'leri yasak kalır." },
+    { "project": "ShiftTrace.Simulator", "api": "Process::Start", "reason": "Aynı istisna (derlenmiş assembly denetimi)." }
+  ],
+  "apphostTolerated": [ "LoadLibraryExW", "LoadLibraryW", "GetProcAddress" ],
+  "allowedNativeFiles": [],
+  "allowedAssemblyPrefixes": [ "ShiftTrace." ],
+  "allowedLicenses": [ "MIT", "Apache-2.0" ],
+  "forbiddenFileExtensions": [ ".sys", ".inf", ".cat", ".vxd" ],
+  "dependencies": [
+    { "id": "Microsoft.NET.Test.Sdk", "version": "17.13.0", "license": "MIT", "testOnly": true, "justification": "Test çalıştırıcı altyapısı (yalnızca test projeleri)." },
+    { "id": "xunit", "version": "2.9.3", "license": "Apache-2.0", "testOnly": true, "justification": "Birim test çerçevesi (yalnızca test projeleri)." },
+    { "id": "xunit.runner.visualstudio", "version": "3.0.2", "license": "Apache-2.0", "testOnly": true, "justification": "dotnet test için xunit bulucu (yalnızca test projeleri)." }
+  ]
+}

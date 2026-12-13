@@ -1,0 +1,50 @@
+<Window x:Class="ShiftTrace.Simulator.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="ShiftTrace Simulator - DEVELOPMENT TEST ONLY" Width="980" Height="720" MinWidth="820" MinHeight="560">
+    <Grid Margin="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/><RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <TextBlock Grid.Row="0" TextWrapping="Wrap" Foreground="DarkRed" FontWeight="SemiBold"
+                   Text="Yalnızca kendi test pencerelerini yönetir. Gerçek oyunlarla, Steam veya anti-cheat yüklü bir makinede KULLANMAYIN. Gerçek oyun davranışını taklit etmez."/>
+
+        <Grid Grid.Row="1" Margin="0,10,0,0">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="2*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0" Margin="0,0,8,0"><TextBlock Text="Senaryo"/><ComboBox x:Name="ScenarioBox" DisplayMemberPath="Name"/></StackPanel>
+            <StackPanel Grid.Column="1" Margin="0,0,8,0"><TextBlock Text="Tekrar sayısı"/><TextBox x:Name="RepeatBox" Text="1"/></StackPanel>
+            <StackPanel Grid.Column="2" Margin="0,0,8,0"><TextBlock Text="Pencere yaşam süresi (ms)"/><TextBox x:Name="LifetimeBox" Text="500"/></StackPanel>
+            <StackPanel Grid.Column="3" Margin="0,0,8,0"><TextBlock Text="Olaylar arası gecikme (ms)"/><TextBox x:Name="DelayBox" Text="100"/></StackPanel>
+            <StackPanel Grid.Column="4"><TextBlock Text="Pencere sayısı"/><TextBox x:Name="CountBox" Text="2"/></StackPanel>
+        </Grid>
+
+        <StackPanel Grid.Row="2" Margin="0,8,0,0">
+            <TextBlock x:Name="DescriptionText" TextWrapping="Wrap" Foreground="Gray"/>
+            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                <Button x:Name="StartButton" Content="Başlat" Width="90" Click="Start_Click"/>
+                <Button x:Name="StopButton" Content="Durdur" Width="90" Margin="8,0,0,0" IsEnabled="False" Click="Stop_Click"/>
+                <Button x:Name="CompareButton" Content="Probe çıktısıyla karşılaştır" Margin="8,0,0,0" Padding="10,0" IsEnabled="False" Click="Compare_Click"/>
+                <Button x:Name="ExportButton" Content="Sonucu dışa aktar..." Margin="8,0,0,0" Padding="10,0" IsEnabled="False" Click="Export_Click"/>
+                <CheckBox x:Name="WaitProbeBox" Content="Probe onayını bekle" IsChecked="True" Margin="16,0,0,0" VerticalAlignment="Center"/>
+            </StackPanel>
+            <ProgressBar x:Name="Progress" Height="10" Margin="0,8,0,0" Minimum="0" Maximum="1"/>
+            <TextBlock x:Name="StatusText" Margin="0,4,0,0" Text="Hazır."/>
+        </StackPanel>
+
+        <StackPanel Grid.Row="3" Margin="0,6,0,0">
+            <TextBlock Text="Probe komutu (Başlat'a basınca oluşur; ayrı bir terminalde çalıştırın):"/>
+            <TextBox x:Name="ProbeCommandBox" IsReadOnly="True" TextWrapping="Wrap"/>
+        </StackPanel>
+
+        <Grid Grid.Row="4" Margin="0,8,0,0">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <GroupBox Header="Beklenen olaylar" Grid.Column="0" Margin="0,0,6,0"><ListBox x:Name="ExpectedList"/></GroupBox>
+            <GroupBox Header="Gerçekleşen işlemler" Grid.Column="1" Margin="0,0,6,0"><ListBox x:Name="ActionList"/></GroupBox>
+            <GroupBox Header="Hata ve başarısızlıklar" Grid.Column="2"><ListBox x:Name="FailureList"/></GroupBox>
+        </Grid>
+
+        <TextBox x:Name="ReportBox" Grid.Row="5" Margin="0,8,0,0" Height="110" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
+    </Grid>
+</Window>

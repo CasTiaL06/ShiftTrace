@@ -1,0 +1,138 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Xml.Linq;
+
+namespace ShiftTrace.SecurityAudit;
+
+public static class Audits
+{
+    private static readonly string[] SourceRoots = { "src", "tools", "tests" };
+
+    /// <summary>Kaynak taraması. Kök veya klasörler yoksa YÜRÜTÜLMEDİ sayılır (başarı üretilmez).</summary>
+    public static CheckResult SourceScan(string root, AuditPolicy policy)
+    {
+        var findings = new List<Finding>();
+        var dirs = SourceRoots.Select(r => Path.Combine(root, r)).Where(Directory.Exists).ToList();
+        if (dirs.Count == 0) return new("source-scan", false, "src/tools/tests klasörleri bulunamadı.", findings);
+        int files = 0;
+        foreach (var file in dirs.SelectMany(d => Directory.EnumerateFiles(d, "*.cs", SearchOption.AllDirectories)))
+        {
+            var rel = Path.GetRelativePath(root, file).Replace('\\', '/');
+            if (rel.Contains("/obj/") || rel.Contains("/bin/")) continue;
+            files++;
+            var project = string.Join('/', rel.Split('/').Take(2));
+            foreach (var hit in SourceScanner.Scan(File.ReadAllText(file), policy.ForbiddenSourceTokens))
+            {
+                if (policy.IsAllowed(project, hit.Token))
+                { findings.Add(new("source-scan", Severity.Info, $"{rel}:{hit.Line}", $"'{hit.Token}' politika istisnasıyla izinli ({project})")); continue; }
+                findings.Add(new("source-scan", Severity.Failure, $"{rel}:{hit.Line}", $"Yasaklı kullanım: {hit.Token} ({hit.Kind})"));
+            }
+        }
+        findings.Add(new("source-scan", Severity.Info, "-", $"{files} kaynak dosyası tarandı."));
+        return new("source-scan", true, null, findings);
+    }
+
+    /// <summary>Derlenmiş çıktı denetimi: P/Invoke, yasaklı üyeler, dinamik çözümleme, yerel PE, beklenmeyen dosyalar.</summary>
+    public static CheckResult BinaryScan(IEnumerable<string> dirs, AuditPolicy policy)
+    {
+        var findings = new List<Finding>();
+        var existing = dirs.Where(Directory.Exists).ToList();
+        if (existing.Count == 0) return new("binary-scan", false, "Denetlenecek çıktı klasörü yok (önce derleyin).", findings);
+        int count = 0;
+        foreach (var file in existing.SelectMany(d => Directory.EnumerateFiles(d, "*", SearchOption.AllDirectories)))
+        {
+            var name = Path.GetFileName(file);
+            var ext = Path.GetExtension(file).ToLowerInvariant();
+            if (policy.ForbiddenFileExtensions.Contains(ext))
+            { findings.Add(new("binary-scan", Severity.Failure, file, $"Yasaklı dosya türü ({ext}): sürücü/kernel bileşeni olabilir.")); continue; }
+            if (ext is not (".dll" or ".exe")) continue;
+            count++;
+            bool managed;
+            try { managed = MetadataScanner.IsManaged(file); }
+            catch (BadImageFormatException) { findings.Add(new("binary-scan", Severity.Failure, file, "PE olarak okunamadı.")); continue; }
+
+            if (managed)
+            {
+                if (!policy.AllowedAssemblyPrefixes.Any(p => name.StartsWith(p, StringComparison.OrdinalIgnoreCase)))
+                    findings.Add(new("binary-scan", Severity.Failure, file, "Beklenmeyen yönetilen assembly; inceleme ve politika kaydı gerekir."));
+                var (pinv, members) = MetadataScanner.Read(file);
+                var asm = Path.GetFileNameWithoutExtension(file);
+                foreach (var p in pinv)
+                {
+                    bool forbidden = policy.ForbiddenSourceTokens.Concat(policy.ForbiddenImports).Any(t => p.Name == t || p.Name == t + "W" || p.Name == t + "A");
+                    if (forbidden && !policy.IsAllowed(asm, p.Name))
+                        findings.Add(new("binary-scan", Severity.Failure, file, $"Yasaklı P/Invoke: {p.Module}!{p.Name}"));
+                    else findings.Add(new("binary-scan", Severity.Info, file, $"P/Invoke: {p.Module}!{p.Name}"));
+                }
+                foreach (var m in members)
+                    foreach (var pat in policy.ForbiddenManagedMembers)
+                        if (MetadataScanner.MatchesForbiddenMember(m, pat) && !policy.IsAllowed(asm, pat))
+                            findings.Add(new("binary-scan", Severity.Failure, file, $"Yasaklı yönetilen çağrı: {m.Type}::{m.Member}"));
+            }
+            else
+            {
+                bool allowed = policy.AllowedNativeFiles.Any(a => string.Equals(a, name, StringComparison.OrdinalIgnoreCase));
+                bool apphost = PeImports.IsNativePe(file) && PeImports.LooksLikeDotNetApphost(file);
+                if (!allowed && !apphost)
+                { findings.Add(new("binary-scan", Severity.Failure, file, "Politikada kayıtlı olmayan yerel (native) dosya.")); continue; }
+                foreach (var imp in PeImports.Read(file))
+                {
+                    bool forbidden = policy.ForbiddenImports.Concat(policy.ForbiddenSourceTokens).Any(t => imp.Function == t || imp.Function == t + "W" || imp.Function == t + "A");
+                    if (forbidden && !(apphost && policy.ApphostTolerated.Contains(imp.Function)))
+                        findings.Add(new("binary-scan", Severity.Failure, file, $"Yasaklı yerel içe aktarma: {imp.Dll}!{imp.Function}"));
+                }
+                findings.Add(new("binary-scan", Severity.Info, file, apphost ? "Standart .NET apphost (dar istisna)." : "Politikada kayıtlı yerel dosya."));
+            }
+        }
+        findings.Add(new("binary-scan", Severity.Info, "-", $"{count} ikili dosya incelendi."));
+        return new("binary-scan", true, null, findings);
+    }
+
+    /// <summary>Bağımlılıklar: tam sürüm sabitleme, politika kaydı, lisans listesi, üretim projelerinde paket yasağı.</summary>
+    public static CheckResult Dependencies(string root, AuditPolicy policy)
+    {
+        var findings = new List<Finding>();
+        var props = Path.Combine(root, "Directory.Packages.props");
+        if (!File.Exists(props)) return new("dependencies", false, "Directory.Packages.props yok.", findings);
+        var declared = XDocument.Load(props).Descendants("PackageVersion")
+            .Select(e => (Id: (string?)e.Attribute("Include") ?? "", Version: (string?)e.Attribute("Version") ?? "")).ToList();
+        foreach (var (id, ver) in declared)
+        {
+            if (!Regex.IsMatch(ver, @"^\[[0-9][^,\]]*\]$"))
+                findings.Add(new("dependencies", Severity.Failure, id, $"Sürüm tam sabitlenmemiş: '{ver}' ([x.y.z] bekleniyor)."));
+            var entry = policy.Dependencies.FirstOrDefault(d => d.Id == id);
+            if (entry is null) { findings.Add(new("dependencies", Severity.Failure, id, "Politikada gerekçesi/lisansı kayıtlı değil.")); continue; }
+            if (!ver.Contains(entry.Version)) findings.Add(new("dependencies", Severity.Failure, id, $"İncelenen sürüm {entry.Version}, bildirilen {ver}: yeniden inceleme gerekir."));
+            if (!policy.AllowedLicenses.Contains(entry.License)) findings.Add(new("dependencies", Severity.Failure, id, $"Lisans izinli listede değil: {entry.License}"));
+            findings.Add(new("dependencies", Severity.Info, id, $"{ver} · {entry.License} · {(entry.TestOnly ? "yalnızca test" : "üretim")} · {entry.Justification}"));
+        }
+        foreach (var csproj in Directory.EnumerateFiles(root, "*.csproj", SearchOption.AllDirectories).Where(p => !p.Contains("/obj/") && !p.Contains("/bin/")))
+        {
+            var rel = Path.GetRelativePath(root, csproj).Replace('\\', '/');
+            var refs = XDocument.Load(csproj).Descendants("PackageReference").Select(e => (string?)e.Attribute("Include") ?? "").ToList();
+            bool production = rel.StartsWith("src/") || (rel.StartsWith("tools/") && !rel.Contains("SecurityAudit"));
+            foreach (var r in refs)
+            {
+                if (production) findings.Add(new("dependencies", Severity.Failure, rel, $"Üretim/araç projesinde paket referansı yasak: {r}"));
+                if (declared.All(d => d.Id != r)) findings.Add(new("dependencies", Severity.Failure, rel, $"{r} merkezi sürüm listesinde yok."));
+                var e = policy.Dependencies.FirstOrDefault(d => d.Id == r);
+                if (e is { TestOnly: true } && !rel.StartsWith("tests/")) findings.Add(new("dependencies", Severity.Failure, rel, $"{r} yalnızca test projelerinde kullanılabilir."));
+            }
+        }
+        findings.Add(new("dependencies", Severity.Info, "-", "Lisans değerleri politikadaki insan incelemesinden gelir; otomatik doğrulanmadı. Geçişli bağımlılık ve güvenlik açığı kontrolü: scripts/audit.ps1 (dotnet list package)."));
+        return new("dependencies", true, null, findings);
+    }
+
+    public static string Sha256Sums(string dir)
+    {
+        var sb = new StringBuilder();
+        foreach (var f in Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories).OrderBy(x => x, StringComparer.Ordinal))
+        {
+            if (Path.GetFileName(f) == "SHA256SUMS.txt") continue;
+            using var fs = File.OpenRead(f);
+            sb.Append(Convert.ToHexString(SHA256.HashData(fs)).ToLowerInvariant()).Append("  ").AppendLine(Path.GetRelativePath(dir, f).Replace('\\', '/'));
+        }
+        return sb.ToString();
+    }
+}

@@ -1,0 +1,23 @@
+# Yerel derleme günlüğü (Linux, .NET SDK 10.0.116, NuGet erişimi YOK; yalnızca yerel paket kaynağı)
+UTC 2026-12-13 20:30:17
+
+## dotnet build src/ShiftTrace.Core -c Release (TreatWarningsAsErrors=true)
+    0 Error(s)
+    0 Warning(s)
+Build succeeded.
+## dotnet build tools/ShiftTrace.SecurityAudit -c Release (TreatWarningsAsErrors=true)
+    0 Error(s)
+    0 Warning(s)
+Build succeeded.
+
+## dotnet restore tools/ShiftTrace.EventProbe (net10.0-windows) -> BAŞARISIZ (beklenen: bu ortamda Windows hedefleme paketi yok)
+/home/claude/ShiftTrace/src/ShiftTrace.Platform.Windows/ShiftTrace.Platform.Windows.csproj : error NU1101: Unable to find package Microsoft.WindowsDesktop.App.Ref. No packages exist with this id in source(s): local [/home/claude/ShiftTrace/tools/ShiftTrace.EventProbe/ShiftTrace.EventProbe.csproj]
+/home/claude/ShiftTrace/tools/ShiftTrace.EventProbe/ShiftTrace.EventProbe.csproj : error NU1101: Unable to find package Microsoft.WindowsDesktop.App.Ref. No packages exist with this id in source(s): local
+
+## Platform.Windows + EventProbe kaynakları net10.0 (Linux) olarak derleme denemesi (teslim edilmeyen geçici proje)
+Build succeeded.
+
+## Simulator mantık dosyaları (ScenarioRunner/SimContext/ChildMode/TestWindow/NativeConsole) elle yazılmış WPF TAKLİT türleriyle derleme denemesi
+Build succeeded.
+
+## NOT: MainWindow.xaml, MainWindow.xaml.cs, App.xaml(.cs) HİÇ DERLENMEDİ; gerçek WPF/WinForms hedefleme paketi yok.

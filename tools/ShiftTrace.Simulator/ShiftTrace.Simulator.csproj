@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- GELİŞTİRME TESTİ AMAÇLIDIR. Nihai ShiftTrace dağıtım paketlerine DAHİL EDİLMEZ. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <RootNamespace>ShiftTrace.Simulator</RootNamespace>
+    <AssemblyName>ShiftTrace.Simulator</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- XAML üretilen kod uyarıları bu makinede doğrulanamadığı için burada kapalı; Core/Platform/Probe/Audit'te açıktır. -->
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\ShiftTrace.Core\ShiftTrace.Core.csproj" />
+  </ItemGroup>
+</Project>
