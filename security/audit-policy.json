@@ -20,6 +20,7 @@
   ],
   "apphostTolerated": [ "LoadLibraryExW", "LoadLibraryW", "GetProcAddress" ],
   "allowedNativeFiles": [],
+  "allowedApphosts": [ "ShiftTrace.Simulator.exe", "ShiftTrace.EventProbe.exe" ],
   "allowedAssemblyPrefixes": [ "ShiftTrace." ],
   "allowedLicenses": [ "MIT", "Apache-2.0" ],
   "forbiddenFileExtensions": [ ".sys", ".inf", ".cat", ".vxd" ],

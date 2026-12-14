@@ -73,7 +73,7 @@ public static class Audits
             else
             {
                 bool allowed = policy.AllowedNativeFiles.Any(a => string.Equals(a, name, StringComparison.OrdinalIgnoreCase));
-                bool apphost = PeImports.IsNativePe(file) && PeImports.LooksLikeDotNetApphost(file);
+                bool apphost = IsAllowedApphost(file, policy);
                 if (!allowed && !apphost)
                 { findings.Add(new("binary-scan", Severity.Failure, file, "Politikada kayıtlı olmayan yerel (native) dosya.")); continue; }
                 foreach (var imp in PeImports.Read(file))
@@ -87,6 +87,20 @@ public static class Audits
         }
         findings.Add(new("binary-scan", Severity.Info, "-", $"{count} ikili dosya incelendi."));
         return new("binary-scan", true, null, findings);
+    }
+
+    /// <summary>
+    /// Yayınlanmış .NET apphost'unda "yer tutucu" dizesi uygulama adıyla DEĞİŞTİRİLDİĞİ için bayt sezgisi güvenilmezdir.
+    /// Bu yüzden izin AÇIK ve ADLA verilir: ad politikada kayıtlı + yerel PE + yanında aynı adlı yönetilen .dll.
+    /// İçe aktarmalar yine de denetlenir; yalnızca apphostTolerated listesindeki yükleyici işlevleri hoşgörülür.
+    /// </summary>
+    public static bool IsAllowedApphost(string exePath, AuditPolicy policy)
+    {
+        if (!policy.AllowedApphosts.Any(a => string.Equals(a, Path.GetFileName(exePath), StringComparison.OrdinalIgnoreCase))) return false;
+        if (!PeImports.IsNativePe(exePath)) return false;
+        var sibling = Path.ChangeExtension(exePath, ".dll");
+        try { return File.Exists(sibling) && MetadataScanner.IsManaged(sibling); }
+        catch (BadImageFormatException) { return false; }
     }
 
     /// <summary>Bağımlılıklar: tam sürüm sabitleme, politika kaydı, lisans listesi, üretim projelerinde paket yasağı.</summary>
@@ -107,9 +121,10 @@ public static class Audits
             if (!policy.AllowedLicenses.Contains(entry.License)) findings.Add(new("dependencies", Severity.Failure, id, $"Lisans izinli listede değil: {entry.License}"));
             findings.Add(new("dependencies", Severity.Info, id, $"{ver} · {entry.License} · {(entry.TestOnly ? "yalnızca test" : "üretim")} · {entry.Justification}"));
         }
-        foreach (var csproj in Directory.EnumerateFiles(root, "*.csproj", SearchOption.AllDirectories).Where(p => !p.Contains("/obj/") && !p.Contains("/bin/")))
+        foreach (var csproj in Directory.EnumerateFiles(root, "*.csproj", SearchOption.AllDirectories))
         {
             var rel = Path.GetRelativePath(root, csproj).Replace('\\', '/');
+            if (rel.Contains("/obj/") || rel.Contains("/bin/")) continue;
             var refs = XDocument.Load(csproj).Descendants("PackageReference").Select(e => (string?)e.Attribute("Include") ?? "").ToList();
             bool production = rel.StartsWith("src/") || (rel.StartsWith("tools/") && !rel.Contains("SecurityAudit"));
             foreach (var r in refs)

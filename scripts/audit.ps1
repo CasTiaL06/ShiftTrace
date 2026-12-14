@@ -10,8 +10,8 @@ $code = $LASTEXITCODE
 
 # Doğrudan + geçişli bağımlılık listesi ve güvenlik açığı kontrolü (ağ gerekir; yürütülemezse INCOMPLETE)
 dotnet list "$root/ShiftTrace.sln" package --include-transitive 2>&1 | Tee-Object (Join-Path $out 'dependencies-transitive.txt') | Out-Null
-if ($LASTEXITCODE) { Write-Error 'dotnet list package çalışmadı: bağımlılık denetimi TAMAMLANAMADI.'; exit 2 }
+if ($LASTEXITCODE) { [Console]::Error.WriteLine('dotnet list package çalışmadı: bağımlılık denetimi TAMAMLANAMADI.'); exit 2 }
 $vuln = dotnet list "$root/ShiftTrace.sln" package --include-transitive --vulnerable 2>&1 | Tee-Object (Join-Path $out 'vulnerable.txt')
-if ($LASTEXITCODE) { Write-Error 'Güvenlik açığı sorgusu çalışmadı: denetim TAMAMLANAMADI.'; exit 2 }
-if ($vuln -match 'has the following vulnerable packages') { Write-Error 'Açığı olan paket bulundu.'; exit 1 }
+if ($LASTEXITCODE) { [Console]::Error.WriteLine('Güvenlik açığı sorgusu çalışmadı: denetim TAMAMLANAMADI.'); exit 2 }
+if ($vuln -match 'has the following vulnerable packages') { [Console]::Error.WriteLine('Açığı olan paket bulundu.'); exit 1 }
 exit $code

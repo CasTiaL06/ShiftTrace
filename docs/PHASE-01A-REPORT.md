@@ -1,5 +1,7 @@
 # FAZ 01A Teslimat Raporu
 
+> Güncelleme: FAZ 01A.1 düzeltmeleri için bkz. `docs/PHASE-01A.1-REPORT.md`.
+
 **Nihai durum: CONDITIONAL PASS**
 
 > Gerçek Windows testleri YAPILMADI. Burada yalnızca platform bağımsız mantık ve statik denetimler çalıştırılabildi. Aşağıdaki kabul kriterlerinden Windows'a bağlı olanlar **tamamlanmış sayılmaz**. Anti-cheat uyumluluğu hakkında hiçbir iddia yoktur. Geliştirme güvenlik sınırları, izole test sonuçları ve gerçek anti-cheat uyumluluğu birbirinin yerine kullanılamaz.

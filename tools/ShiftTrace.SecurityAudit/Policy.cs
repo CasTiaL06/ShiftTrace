@@ -16,6 +16,9 @@ public sealed record AuditPolicy(
     List<DependencyEntry> Dependencies,
     List<string> ForbiddenFileExtensions)
 {
+    /// <summary>Standart .NET apphost'u olan yerel exe'ler: AD ile açıkça listelenir; yanında aynı adlı yönetilen .dll şarttır.</summary>
+    public List<string> AllowedApphosts { get; init; } = new();
+
     public static AuditPolicy Load(string path) =>
         JsonSerializer.Deserialize<AuditPolicy>(File.ReadAllText(path), new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
         ?? throw new InvalidDataException("Politika okunamadı: " + path);

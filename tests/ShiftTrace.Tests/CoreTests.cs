@@ -43,7 +43,7 @@ public class BoundedEventQueueTests
         var dropped = new List<int>();
         var q = new BoundedEventQueue<int>(2, QueueOverflowPolicy.DropOldest, dropped.Add);
         q.TryEnqueue(1); q.TryEnqueue(2); Assert.True(q.TryEnqueue(3));
-        Assert.Equal(1, dropped.Count); Assert.Equal(1, dropped[0]);
+        Assert.Single(dropped); Assert.Equal(1, dropped[0]);
         Assert.True(q.TryDequeue(out var a, TimeSpan.Zero)); Assert.Equal(2, a);
         Assert.True(q.TryDequeue(out var b, TimeSpan.Zero)); Assert.Equal(3, b);
     }
@@ -79,24 +79,24 @@ public class BoundedEventQueueTests
     }
 
     [Fact]
-    public void Complete_WakesBlockedConsumerPromptly()
+    public async Task Complete_WakesBlockedConsumerPromptly()
     {
         var q = new BoundedEventQueue<int>(3);
         var sw = Stopwatch.StartNew();
         var t = Task.Run(() => q.TryDequeue(out _, TimeSpan.FromSeconds(10)));
-        Thread.Sleep(50); q.Complete();
-        Assert.False(t.Result);
+        await Task.Delay(50); q.Complete();
+        Assert.False(await t);
         Assert.True(sw.Elapsed < TimeSpan.FromSeconds(5));
     }
 
     [Fact]
-    public void ConcurrentProducers_ConserveEveryItem()
+    public async Task ConcurrentProducers_ConserveEveryItem()
     {
         var q = new BoundedEventQueue<int>(100);
         long consumed = 0;
         var consumer = Task.Run(() => { while (true) { if (q.TryDequeue(out _, TimeSpan.FromMilliseconds(20))) Interlocked.Increment(ref consumed); else if (q.IsDrained) break; } });
-        Task.WaitAll(Enumerable.Range(0, 4).Select(_ => Task.Run(() => { for (int i = 0; i < 5000; i++) q.TryEnqueue(i); })).ToArray());
-        q.Complete(); consumer.Wait();
+        await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Task.Run(() => { for (int i = 0; i < 5000; i++) q.TryEnqueue(i); })));
+        q.Complete(); await consumer;
         var s = q.GetStats();
         Assert.Equal(20000, s.Enqueued + s.DroppedByApp);
         Assert.Equal(s.Enqueued, consumed);
@@ -110,7 +110,7 @@ public class EventMatcherTests
     public void ExactMatch_ComputesLatency()
     {
         var r = EventMatcher.Match(new[] { Exp(1, WindowEventKind.Show, 1, 1000) }, new[] { Obs(1, WindowEventKind.Show, 1, 5000) });
-        Assert.Equal(1, r.Matched.Count); Assert.Equal(4.0, r.Matched[0].LatencyMs, 3);
+        Assert.Single(r.Matched); Assert.Equal(4.0, r.Matched[0].LatencyMs, 3);
         Assert.Empty(r.UnmatchedRequired); Assert.Empty(r.UnmatchedObserved);
     }
 
@@ -118,35 +118,35 @@ public class EventMatcherTests
     public void WrongHwnd_IsNotMatched()
     {
         var r = EventMatcher.Match(new[] { Exp(1, WindowEventKind.Show, 1, 1000) }, new[] { Obs(1, WindowEventKind.Show, 2, 2000) });
-        Assert.Equal(1, r.UnmatchedRequired.Count); Assert.Equal(1, r.UnmatchedObserved.Count);
+        Assert.Single(r.UnmatchedRequired); Assert.Single(r.UnmatchedObserved);
     }
 
     [Fact]
     public void ObservedTooLate_IsNotMatched()
     {
         var r = EventMatcher.Match(new[] { Exp(1, WindowEventKind.Show, 1, 1000) }, new[] { Obs(1, WindowEventKind.Show, 1, 2_000_000) });
-        Assert.Equal(1, r.UnmatchedRequired.Count);
+        Assert.Single(r.UnmatchedRequired);
     }
 
     [Fact]
     public void BestEffort_IsReportedSeparately()
     {
         var r = EventMatcher.Match(new[] { Exp(1, WindowEventKind.Foreground, 1, 1000, ExpectationRequirement.BestEffort) }, Array.Empty<ObservedEvent>());
-        Assert.Empty(r.UnmatchedRequired); Assert.Equal(1, r.UnmatchedBestEffort.Count);
+        Assert.Empty(r.UnmatchedRequired); Assert.Single(r.UnmatchedBestEffort);
     }
 
     [Fact]
     public void ReusedHwndWithDifferentPid_IsNotMatched()
     {
         var r = EventMatcher.Match(new[] { Exp(1, WindowEventKind.Create, 1, 1000, pid: 100) }, new[] { Obs(1, WindowEventKind.Create, 1, 2000, pid: 200) });
-        Assert.Equal(0, r.Matched.Count);
+        Assert.Empty(r.Matched);
     }
 
     [Fact]
     public void UnknownHwnd_MatchesByPid()
     {
         var r = EventMatcher.Match(new[] { Exp(1, WindowEventKind.Create, 0, 1000, pid: 300) }, new[] { Obs(1, WindowEventKind.Create, 55, 2000, pid: 300) });
-        Assert.Equal(1, r.Matched.Count);
+        Assert.Single(r.Matched);
     }
 
     [Fact]
@@ -154,7 +154,7 @@ public class EventMatcherTests
     {
         var obs = Obs(1, WindowEventKind.Create, 55, 2000, pid: null, hookPid: 300, missing: "pid unavailable");
         var r = EventMatcher.Match(new[] { Exp(1, WindowEventKind.Create, 0, 1000, pid: 300) }, new[] { obs });
-        Assert.Equal(1, r.Matched.Count);
+        Assert.Single(r.Matched);
     }
 
     [Fact]
@@ -162,7 +162,7 @@ public class EventMatcherTests
     {
         var r = EventMatcher.Match(new[] { Exp(1, WindowEventKind.Show, 1, 1000) },
             new[] { Obs(1, WindowEventKind.Show, 1, 2000), Obs(2, WindowEventKind.Show, 1, 12_000) });
-        Assert.Equal(1, r.Matched.Count); Assert.Equal(1, r.Duplicates.Count); Assert.Empty(r.UnmatchedObserved);
+        Assert.Single(r.Matched); Assert.Single(r.Duplicates); Assert.Empty(r.UnmatchedObserved);
     }
 
     [Fact]
@@ -170,14 +170,14 @@ public class EventMatcherTests
     {
         var r = EventMatcher.Match(new[] { Exp(1, WindowEventKind.Show, 1, 1000) },
             new[] { Obs(1, WindowEventKind.Show, 1, 2000), Obs(2, WindowEventKind.Hide, 1, 3000) });
-        Assert.Equal(1, r.UnmatchedObserved.Count); Assert.Empty(r.UnmatchedRequired);
+        Assert.Single(r.UnmatchedObserved); Assert.Empty(r.UnmatchedRequired);
     }
 
     [Fact]
     public void ObservedEventIsUsedAtMostOnce()
     {
         var r = EventMatcher.Match(new[] { Exp(1, WindowEventKind.Show, 1, 1000), Exp(2, WindowEventKind.Show, 1, 1000) }, new[] { Obs(1, WindowEventKind.Show, 1, 2000) });
-        Assert.Equal(1, r.Matched.Count); Assert.Equal(1, r.UnmatchedRequired.Count);
+        Assert.Single(r.Matched); Assert.Single(r.UnmatchedRequired);
     }
 
     [Fact]
@@ -193,7 +193,7 @@ public class EventMatcherTests
     public void DroppedByApp_IsFlaggedButStillMatched()
     {
         var r = EventMatcher.Match(new[] { Exp(1, WindowEventKind.Show, 1, 1000) }, new[] { Obs(9, WindowEventKind.Show, 1, 2000) }, new HashSet<long> { 9 });
-        Assert.Equal(1, r.Matched.Count); Assert.True(r.Matched[0].ObservedWasDroppedByApp);
+        Assert.Single(r.Matched); Assert.True(r.Matched[0].ObservedWasDroppedByApp);
     }
 }
 
@@ -236,7 +236,7 @@ public class RunEvaluatorTests
     {
         var s = LatencyStats.From(Enumerable.Range(1, 100).Select(i => (double)i));
         Assert.Equal(50.0, s.P50Ms, 6); Assert.Equal(95.0, s.P95Ms, 6); Assert.Equal(100.0, s.MaxMs, 6); Assert.Equal(100, s.Count);
-        Assert.Equal(0, LatencyStats.From(Array.Empty<double>()).Count);
+        Assert.Equal(new LatencyStats(0, 0, 0, 0), LatencyStats.From(Array.Empty<double>()));
     }
 
     [Fact]
@@ -251,8 +251,8 @@ public class RunEvaluatorTests
     public void FailedHooksAndCallbackErrors_AppearInLimitations()
     {
         var rep = RunEvaluator.Evaluate(Sim(new List<ExpectedEvent>()), Probe(Array.Empty<ObservedEvent>(), hooks: new[] { new HookRegistration(1, "x", false, 5) }, cbErrors: 2));
-        Assert.True(rep.Limitations.Any(l => l.Contains("BAŞARISIZ")));
-        Assert.True(rep.Limitations.Any(l => l.Contains("istisna")));
+        Assert.Contains(rep.Limitations, l => l.Contains("BAŞARISIZ"));
+        Assert.Contains(rep.Limitations, l => l.Contains("istisna"));
     }
 
     [Fact]
@@ -341,10 +341,10 @@ public class SessionTests
     }
 
     [Fact]
-    public void ExpectedEventLog_AddRangeRenumbersAndIsThreadSafe()
+    public async Task ExpectedEventLog_AddRangeRenumbersAndIsThreadSafe()
     {
         var log = new ExpectedEventLog("r");
-        Task.WaitAll(Enumerable.Range(0, 4).Select(_ => Task.Run(() => { for (int i = 0; i < 500; i++) log.Add(i, DateTimeOffset.UnixEpoch, WindowEventKind.Show, 1, 1, ExpectationRequirement.Required, "x"); })).ToArray());
+        await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Task.Run(() => { for (int i = 0; i < 500; i++) log.Add(i, DateTimeOffset.UnixEpoch, WindowEventKind.Show, 1, 1, ExpectationRequirement.Required, "x"); })));
         log.AddRange(new[] { Exp(1, WindowEventKind.Hide, 1, 1), Exp(1, WindowEventKind.Hide, 1, 2) });
         var ids = log.Snapshot().Select(e => e.ExpectedId).ToList();
         Assert.Equal(2002, ids.Count); Assert.Equal(ids.Count, ids.Distinct().Count());
@@ -353,7 +353,7 @@ public class SessionTests
     [Fact]
     public void ObservedAndExpected_AreDistinctTypesWithDistinctEvidence()
     {
-        Assert.False(typeof(ObservedEvent) == typeof(ExpectedEvent));
+        Assert.NotEqual(typeof(ObservedEvent), typeof(ExpectedEvent));
         Assert.Equal(EvidenceLevel.ObservedFromWindows, Obs(1, WindowEventKind.Show, 1, 1).Evidence);
         Assert.Equal(EvidenceLevel.ExpectedBySimulator, Exp(1, WindowEventKind.Show, 1, 1).Evidence);
     }

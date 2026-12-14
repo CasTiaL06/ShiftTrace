@@ -50,7 +50,4 @@ public static class PeImports
         try { using var fs = File.OpenRead(path); using var pe = new PEReader(fs); return pe.PEHeaders.PEHeader != null && !pe.HasMetadata; }
         catch (BadImageFormatException) { return false; }
     }
-
-    public static bool LooksLikeDotNetApphost(string path) =>
-        Encoding.ASCII.GetString(File.ReadAllBytes(path)).Contains("c3ab8ff13720e8ad9047dd39466b3c8974e592c2fa383d4a3960714caef0c4f2", StringComparison.Ordinal);
 }

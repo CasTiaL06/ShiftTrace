@@ -29,20 +29,20 @@ public class HookHostIntegrationTests
     }
 
     [WindowsDesktopFact]
-    public void RegisterOwnPid_ReportsThreeRegistrations()
+    public async Task RegisterOwnPid_ReportsThreeRegistrations()
     {
         using var host = new WinEventHookHost(Q());
         host.Start();
-        var regs = host.RegisterPid(Environment.ProcessId).GetAwaiter().GetResult();
+        var regs = await host.RegisterPid(Environment.ProcessId);
         Assert.Equal(3, regs.Count);
-        Assert.True(regs.All(r => r.Success), "Başarısız kayıt: " + string.Join(", ", regs.Where(r => !r.Success).Select(r => $"{r.EventRange}:{r.Win32Error}")));
+        Assert.All(regs, r => Assert.True(r.Success, $"Başarısız kayıt: {r.EventRange}:{r.Win32Error}"));
     }
 
     [WindowsDesktopFact]
-    public void RegisterAfterDispose_Throws()
+    public async Task RegisterAfterDispose_Throws()
     {
         var host = new WinEventHookHost(Q());
         host.Start(); host.Dispose();
-        Assert.Throws<ObjectDisposedException>(() => host.RegisterPid(Environment.ProcessId));
+        await Assert.ThrowsAsync<ObjectDisposedException>(() => host.RegisterPid(Environment.ProcessId));
     }
 }

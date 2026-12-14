@@ -35,6 +35,11 @@ PASS  EventMatcherTests.UnrelatedObservedEvent_StaysUnmatchedAndInformational
 PASS  EventMatcherTests.ObservedEventIsUsedAtMostOnce
 PASS  EventMatcherTests.ReversedDeliveryOrder_CountsOrderViolation
 PASS  EventMatcherTests.DroppedByApp_IsFlaggedButStillMatched
+PASS  NativePeAuditTests.PeImports_ParsesTheImportTable
+PASS  NativePeAuditTests.ListedApphostWithManagedSibling_OnlyNonTolerableImportsFail
+PASS  NativePeAuditTests.NativeExeNotInAllowlist_IsFlagged
+PASS  NativePeAuditTests.ListedNameWithoutManagedSibling_IsFlagged
+PASS  NativePeAuditTests.IsAllowedApphost_RejectsNonPeFiles
 PASS  RunEvaluatorTests.AppDroppedEvent_IsNotCountedAsLostByWindows
 PASS  RunEvaluatorTests.EventWindowsNeverDelivered_IsUnmatchedRequired
 PASS  RunEvaluatorTests.SkippedSimulatorRun_IsVerdictSkipped
@@ -69,4 +74,4 @@ PASS  TimeTests.ElapsedMs_BackwardsIsNegative
 PASS  TimeTests.IsAfter_WorksAcrossWrap
 PASS  TimeTests.MonotonicClock_NeverGoesBackwards
 
-ÖZET: geçen=70 başarısız=0 atlanan=0
+ÖZET: geçen=75 başarısız=0 atlanan=0
