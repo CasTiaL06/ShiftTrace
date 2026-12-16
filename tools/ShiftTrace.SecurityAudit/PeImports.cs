@@ -8,9 +8,10 @@ public sealed record NativeImport(string Dll, string Function);
 /// <summary>Yerel (CLI başlığı olmayan) PE dosyalarının içe aktarma tablosunu okur.</summary>
 public static class PeImports
 {
-    public static List<NativeImport> Read(string path)
+    public static List<NativeImport> Read(string path) => Read(File.ReadAllBytes(path));
+
+    public static List<NativeImport> Read(byte[] bytes)
     {
-        var bytes = File.ReadAllBytes(path);
         using var pe = new PEReader(new MemoryStream(bytes));
         var headers = pe.PEHeaders;
         var dir = headers.PEHeader?.ImportTableDirectory ?? default;

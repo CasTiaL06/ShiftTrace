@@ -34,8 +34,10 @@ public static class Audits
     }
 
     /// <summary>Derlenmiş çıktı denetimi: P/Invoke, yasaklı üyeler, dinamik çözümleme, yerel PE, beklenmeyen dosyalar.</summary>
-    public static CheckResult BinaryScan(IEnumerable<string> dirs, AuditPolicy policy)
+    public static CheckResult BinaryScan(IEnumerable<string> dirs, AuditPolicy policy, IReadOnlyList<string>? apphostTemplates = null)
     {
+        var templates = apphostTemplates ?? Array.Empty<string>();
+        string? inconclusive = null;
         var findings = new List<Finding>();
         var existing = dirs.Where(Directory.Exists).ToList();
         if (existing.Count == 0) return new("binary-scan", false, "Denetlenecek çıktı klasörü yok (önce derleyin).", findings);
@@ -73,34 +75,34 @@ public static class Audits
             else
             {
                 bool allowed = policy.AllowedNativeFiles.Any(a => string.Equals(a, name, StringComparison.OrdinalIgnoreCase));
-                bool apphost = IsAllowedApphost(file, policy);
-                if (!allowed && !apphost)
-                { findings.Add(new("binary-scan", Severity.Failure, file, "Politikada kayıtlı olmayan yerel (native) dosya.")); continue; }
+                ApphostVerification? v = null;
+                if (!allowed)
+                {
+                    // Ad veya yanındaki dll TEK BAŞINA yeterli değildir: şablonla yapısal doğrulama gerekir.
+                    v = ApphostVerifier.Verify(file, templates, policy);
+                    if (v.Outcome == ApphostOutcome.Inconclusive)
+                    {
+                        inconclusive = "Apphost bütünlüğü doğrulanamadı: " + string.Join(" ", v.Problems);
+                        findings.Add(new("binary-scan", Severity.Info, file, inconclusive));
+                        continue;
+                    }
+                    if (v.Outcome != ApphostOutcome.Verified)
+                    { findings.Add(new("binary-scan", Severity.Failure, file, "Doğrulanmamış yerel dosya (standart .NET apphost olduğu kanıtlanamadı): " + string.Join(" | ", v.Problems.Take(4)))); continue; }
+                    findings.Add(new("binary-scan", Severity.Info, file, $"Doğrulanmış standart .NET apphost. Şablon: {v.TemplatePath} sha256={v.TemplateSha256} pinli={(v.TemplatePinned ? "evet" : "hayır")}"));
+                }
+                bool apphost = v?.Outcome == ApphostOutcome.Verified;
                 foreach (var imp in PeImports.Read(file))
                 {
                     bool forbidden = policy.ForbiddenImports.Concat(policy.ForbiddenSourceTokens).Any(t => imp.Function == t || imp.Function == t + "W" || imp.Function == t + "A");
-                    if (forbidden && !(apphost && policy.ApphostTolerated.Contains(imp.Function)))
-                        findings.Add(new("binary-scan", Severity.Failure, file, $"Yasaklı yerel içe aktarma: {imp.Dll}!{imp.Function}"));
+                    // Hoşgörü YALNIZCA doğrulanmış apphost'ta ve yalnızca KERNEL32.dll'den gelen listelenmiş yükleyici işlevleri için geçerlidir.
+                    bool tolerated = apphost && policy.ApphostTolerated.Contains(imp.Function) && string.Equals(imp.Dll, "KERNEL32.dll", StringComparison.OrdinalIgnoreCase);
+                    if (forbidden && !tolerated) findings.Add(new("binary-scan", Severity.Failure, file, $"Yasaklı yerel içe aktarma: {imp.Dll}!{imp.Function}"));
                 }
-                findings.Add(new("binary-scan", Severity.Info, file, apphost ? "Standart .NET apphost (dar istisna)." : "Politikada kayıtlı yerel dosya."));
+                if (allowed) findings.Add(new("binary-scan", Severity.Info, file, "Politikada kayıtlı yerel dosya."));
             }
         }
         findings.Add(new("binary-scan", Severity.Info, "-", $"{count} ikili dosya incelendi."));
-        return new("binary-scan", true, null, findings);
-    }
-
-    /// <summary>
-    /// Yayınlanmış .NET apphost'unda "yer tutucu" dizesi uygulama adıyla DEĞİŞTİRİLDİĞİ için bayt sezgisi güvenilmezdir.
-    /// Bu yüzden izin AÇIK ve ADLA verilir: ad politikada kayıtlı + yerel PE + yanında aynı adlı yönetilen .dll.
-    /// İçe aktarmalar yine de denetlenir; yalnızca apphostTolerated listesindeki yükleyici işlevleri hoşgörülür.
-    /// </summary>
-    public static bool IsAllowedApphost(string exePath, AuditPolicy policy)
-    {
-        if (!policy.AllowedApphosts.Any(a => string.Equals(a, Path.GetFileName(exePath), StringComparison.OrdinalIgnoreCase))) return false;
-        if (!PeImports.IsNativePe(exePath)) return false;
-        var sibling = Path.ChangeExtension(exePath, ".dll");
-        try { return File.Exists(sibling) && MetadataScanner.IsManaged(sibling); }
-        catch (BadImageFormatException) { return false; }
+        return new("binary-scan", inconclusive is null, inconclusive, findings);
     }
 
     /// <summary>Bağımlılıklar: tam sürüm sabitleme, politika kaydı, lisans listesi, üretim projelerinde paket yasağı.</summary>

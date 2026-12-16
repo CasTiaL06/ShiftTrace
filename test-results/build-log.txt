@@ -21,3 +21,8 @@ Build succeeded.
 Build succeeded.
 
 ## NOT: MainWindow.xaml, MainWindow.xaml.cs, App.xaml(.cs) HİÇ DERLENMEDİ; gerçek WPF/WinForms hedefleme paketi yok.
+
+## FAZ 01A.2 eki (yerel, Linux)
+SecurityAudit (Release, uyarılar hata): Build succeeded. 
+Simulator mantık dosyaları (ScenarioRunner.SpawnChild dotnet-host değişikliği dahil) WPF TAKLİT türleriyle: Build succeeded. 
+NOT: MainWindow/App XAML ve gerçek net10.0-windows derlemeleri yine derlenmedi.

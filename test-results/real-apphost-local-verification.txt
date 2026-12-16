@@ -1,0 +1,34 @@
+# FAZ 01A.2: gerçek apphost ile YEREL doğrulama (Linux, .NET SDK 10.0.116)
+# Şablon: .NET 10.0.0 win-x64 apphost.exe, SHA-256 78da88eed65d47bda232f637c2c9e3e5fb015495fb4cd77c7b59620c24a19e27
+# KÖKEN UYARISI: dosya Microsoft NuGet paketinden DEĞİL, conda-forge'un dotnet-sdk 10.0.100 (win-64) paketinden çıkarıldı.
+# Yamalama: SDK'nın kendi Microsoft.NET.HostModel (HostWriter.CreateAppHost) IL derlemesi Linux'ta çağrıldı. WINDOWS'a ÖZGÜ KAYNAK (.rsrc) GÜNCELLEMESİ TAKLİT EDİLEMEDİ.
+# Ölçülen yama farkı: CUI = 64 bayt (0x25160..0x2519F, uygulama adı tamponu); GUI = ek olarak alt sistem alanında 1 bayt (0x14C).
+
+[BEKLENEN] POZİTİF: SDK-yamalı gerçek apphost (CUI+GUI): executed=True failures=0
+     Doğrulanmış standart .NET apphost. Şablon: /tmp/rt/sdkx/dotnet/packs/Microsoft.NETCore.App.Host.win-x64/10.0.0/runtimes/win-x64/native/apphost.exe sha256=78da88eed65d47bda232f637c2c9e3e5fb015495fb4cd77c7b59620c24a19e27 pinli=evet
+     Doğrulanmış standart .NET apphost. Şablon: /tmp/rt/sdkx/dotnet/packs/Microsoft.NETCore.App.Host.win-x64/10.0.0/runtimes/win-x64/native/apphost.exe sha256=78da88eed65d47bda232f637c2c9e3e5fb015495fb4cd77c7b59620c24a19e27 pinli=evet
+[BEKLENEN] NEGATİF: bağlanmamış şablon: executed=True failures=1
+     Doğrulanmamış yerel dosya (standart .NET apphost olduğu kanıtlanamadı): Uygulama adı bağlanmamış (yer tutucu değişmemiş).
+[BEKLENEN] NEGATİF: .text'te 1 bayt değişti: executed=True failures=1
+     Doğrulanmamış yerel dosya (standart .NET apphost olduğu kanıtlanamadı): .text: içerik standart apphost ile eşleşmiyor (ilk fark bölüm ofseti 0x500).
+[BEKLENEN] NEGATİF: .rdata'da 1 bayt değişti: executed=True failures=1
+     Doğrulanmamış yerel dosya (standart .NET apphost olduğu kanıtlanamadı): .rdata: içerik standart apphost ile eşleşmiyor (ilk fark bölüm ofseti 0x100).
+[BEKLENEN] NEGATİF: sona eklenmiş veri: executed=True failures=1
+     Doğrulanmamış yerel dosya (standart .NET apphost olduğu kanıtlanamadı): Bölümlerden sonra 4 bayt ek veri var (kaplama/imza/ekli yük).
+[BEKLENEN] NEGATİF: yanında dll yok: executed=True failures=1
+     Doğrulanmamış yerel dosya (standart .NET apphost olduğu kanıtlanamadı): Yanında yönetilen 'ShiftTrace.EventProbe.dll' yok.
+[BEKLENEN] NEGATİF: gömülü ad exe adıyla uyuşmuyor: executed=True failures=2
+     Doğrulanmamış yerel dosya (standart .NET apphost olduğu kanıtlanamadı): Gömülü ad (Other.dll) exe adıyla (ShiftTrace.EventProbe.dll) uyuşmuyor.
+     Beklenmeyen yönetilen assembly; inceleme ve politika kaydı gerekir.
+[BEKLENEN] NEGATİF: şablon sağlanmadı: executed=True failures=2
+     Doğrulanmamış yerel dosya (standart .NET apphost olduğu kanıtlanamadı): Standart apphost şablonu sağlanmadı (--apphost-template); bütünlük doğrulanamadı.
+     Doğrulanmamış yerel dosya (standart .NET apphost olduğu kanıtlanamadı): Standart apphost şablonu sağlanmadı (--apphost-template); bütünlük doğrulanamadı.
+[BEKLENEN] INCOMPLETE: şablon okunamıyor: executed=False failures=0
+[BEKLENEN] NEGATİF: pin zorunlu, pin yok: executed=True failures=2
+     Doğrulanmamış yerel dosya (standart .NET apphost olduğu kanıtlanamadı): Şablon (78da88eed65d…) politikada pinli değil.
+     Doğrulanmamış yerel dosya (standart .NET apphost olduğu kanıtlanamadı): Şablon (78da88eed65d…) politikada pinli değil.
+[BEKLENEN] POZİTİF: pin zorunlu, şablon pinli (yerel gözlem hash'i): executed=True failures=0
+     Doğrulanmış standart .NET apphost. Şablon: /tmp/rt/sdkx/dotnet/packs/Microsoft.NETCore.App.Host.win-x64/10.0.0/runtimes/win-x64/native/apphost.exe sha256=78da88eed65d47bda232f637c2c9e3e5fb015495fb4cd77c7b59620c24a19e27 pinli=evet
+     Doğrulanmış standart .NET apphost. Şablon: /tmp/rt/sdkx/dotnet/packs/Microsoft.NETCore.App.Host.win-x64/10.0.0/runtimes/win-x64/native/apphost.exe sha256=78da88eed65d47bda232f637c2c9e3e5fb015495fb4cd77c7b59620c24a19e27 pinli=evet
+
+TÜM DENEMELER BEKLENEN SONUCU VERDİ

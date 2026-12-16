@@ -83,7 +83,7 @@ internal static class PolicyFactory
 
 public class BinaryScanTests
 {
-    private static string BuildFixture(Action<TypeBuilder> define, string asmName = "FixtureAsm")
+    internal static string BuildFixture(Action<TypeBuilder> define, string asmName = "FixtureAsm")
     {
         var dir = Path.Combine(Path.GetTempPath(), "shifttrace-fixture-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
@@ -259,44 +259,9 @@ public class DependencyAuditTests
 
 public class NativePeAuditTests
 {
-    /// <summary>İçe aktarma tablosu olan, elle üretilmiş MİNİMAL PE32+ (gerçek bir Windows apphost'u DEĞİLDİR).</summary>
-    internal static byte[] BuildMinimalPe(params string[] functions)
-    {
-        var b = new byte[0x400];
-        void U16(int o, int v) => BitConverter.GetBytes((ushort)v).CopyTo(b, o);
-        void U32(int o, long v) => BitConverter.GetBytes((uint)v).CopyTo(b, o);
-        void U64(int o, long v) => BitConverter.GetBytes(v).CopyTo(b, o);
-        int Off(int rva) => rva - 0x1000 + 0x200;
-        b[0] = (byte)'M'; b[1] = (byte)'Z'; U32(0x3C, 0x40);
-        b[0x40] = (byte)'P'; b[0x41] = (byte)'E';
-        U16(0x44, 0x8664); U16(0x46, 1); U16(0x54, 0xF0); U16(0x56, 0x0022);
-        const int oh = 0x58;
-        U16(oh, 0x20B); b[oh + 2] = 1;
-        U64(oh + 24, 0x140000000L); U32(oh + 32, 0x1000); U32(oh + 36, 0x200);
-        U16(oh + 40, 6); U16(oh + 48, 6); U32(oh + 56, 0x2000); U32(oh + 60, 0x200); U16(oh + 68, 3); U32(oh + 108, 16);
-        U32(oh + 120, 0x1000); U32(oh + 124, 0x28);
-        const int sh = oh + 0xF0;
-        Encoding.ASCII.GetBytes(".idata").CopyTo(b, sh);
-        U32(sh + 8, 0x200); U32(sh + 12, 0x1000); U32(sh + 16, 0x200); U32(sh + 20, 0x200); U32(sh + 36, 0x40000040);
-        U32(Off(0x1000), 0x1040); U32(Off(0x1000) + 12, 0x1060); U32(Off(0x1000) + 16, 0x1040);
-        Encoding.ASCII.GetBytes("KERNEL32.dll").CopyTo(b, Off(0x1060));
-        for (int i = 0; i < functions.Length; i++)
-        {
-            int hn = 0x1080 + i * 0x40;
-            U64(Off(0x1040) + i * 8, hn);
-            Encoding.ASCII.GetBytes(functions[i]).CopyTo(b, Off(hn) + 2);
-        }
-        return b;
-    }
-
     private static string NewDir() { var d = Path.Combine(Path.GetTempPath(), "shifttrace-pe-" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(d); return d; }
-    private static AuditPolicy Policy(bool allowName) => PolicyFactory.Make() with
-    {
-        ForbiddenSourceTokens = new() { "OpenProcess", "GetProcAddress" },
-        ApphostTolerated = new() { "GetProcAddress" },
-        AllowedApphosts = allowName ? new() { "ShiftTrace.Fake.exe" } : new(),
-    };
     private static List<Finding> Failures(CheckResult r) => r.Findings.Where(f => f.Severity == Severity.Failure).ToList();
+    private static AuditPolicy RepoPolicy() => AuditPolicy.Load(Path.Combine(SourceScannerTests.RepoRoot(), "security", "audit-policy.json"));
 
     [Fact]
     public void PeImports_ParsesTheImportTable()
@@ -304,7 +269,8 @@ public class NativePeAuditTests
         var dir = NewDir();
         try
         {
-            var exe = Path.Combine(dir, "x.exe"); File.WriteAllBytes(exe, BuildMinimalPe("OpenProcess", "GetProcAddress"));
+            var exe = Path.Combine(dir, "x.exe");
+            File.WriteAllBytes(exe, TestPe.Build(new List<TSec> { new(".rdata", SyntheticApphost.ImportBlock(0x1000, "KERNEL32.dll", new[] { "OpenProcess", "GetProcAddress" }), TestPe.RData) }, importSection: 0, importSize: 0x28));
             Assert.True(PeImports.IsNativePe(exe));
             var imports = PeImports.Read(exe);
             Assert.Equal(2, imports.Count);
@@ -315,56 +281,217 @@ public class NativePeAuditTests
     }
 
     [Fact]
-    public void ListedApphostWithManagedSibling_OnlyNonTolerableImportsFail()
-    {
-        var dir = NewDir();
-        try
-        {
-            File.WriteAllBytes(Path.Combine(dir, "ShiftTrace.Fake.exe"), BuildMinimalPe("OpenProcess", "GetProcAddress"));
-            File.Copy(typeof(Audits).Assembly.Location, Path.Combine(dir, "ShiftTrace.Fake.dll"));
-            var failures = Failures(Audits.BinaryScan(new[] { dir }, Policy(allowName: true)));
-            Assert.Contains(failures, f => f.Message.Contains("KERNEL32.dll!OpenProcess"));
-            Assert.DoesNotContain(failures, f => f.Message.Contains("GetProcAddress"));
-            Assert.DoesNotContain(failures, f => f.Message.Contains("Politikada kayıtlı olmayan"));
-        }
-        finally { Directory.Delete(dir, true); }
-    }
-
-    [Fact]
-    public void NativeExeNotInAllowlist_IsFlagged()
-    {
-        var dir = NewDir();
-        try
-        {
-            File.WriteAllBytes(Path.Combine(dir, "ShiftTrace.Fake.exe"), BuildMinimalPe("GetProcAddress"));
-            File.Copy(typeof(Audits).Assembly.Location, Path.Combine(dir, "ShiftTrace.Fake.dll"));
-            Assert.Contains(Failures(Audits.BinaryScan(new[] { dir }, Policy(allowName: false))), f => f.Message.Contains("Politikada kayıtlı olmayan"));
-        }
-        finally { Directory.Delete(dir, true); }
-    }
-
-    [Fact]
-    public void ListedNameWithoutManagedSibling_IsFlagged()
-    {
-        var dir = NewDir();
-        try
-        {
-            File.WriteAllBytes(Path.Combine(dir, "ShiftTrace.Fake.exe"), BuildMinimalPe("GetProcAddress"));
-            Assert.Contains(Failures(Audits.BinaryScan(new[] { dir }, Policy(allowName: true))), f => f.Message.Contains("Politikada kayıtlı olmayan"));
-        }
-        finally { Directory.Delete(dir, true); }
-    }
-
-    [Fact]
-    public void IsAllowedApphost_RejectsNonPeFiles()
+    public void ApphostVerifier_RejectsNonPeFiles()
     {
         var dir = NewDir();
         try
         {
             var exe = Path.Combine(dir, "ShiftTrace.Fake.exe"); File.WriteAllText(exe, "not a pe file");
-            File.Copy(typeof(Audits).Assembly.Location, Path.Combine(dir, "ShiftTrace.Fake.dll"));
-            Assert.False(Audits.IsAllowedApphost(exe, Policy(allowName: true)));
+            var tpl = Path.Combine(dir, "apphost.exe"); File.WriteAllBytes(tpl, SyntheticApphost.Template(new[] { "GetProcAddress" }));
+            Assert.Equal(ApphostOutcome.Rejected, ApphostVerifier.Verify(exe, new[] { tpl }, RepoPolicy()).Outcome);
         }
         finally { Directory.Delete(dir, true); }
+    }
+}
+
+public class ApphostVerificationTests
+{
+    private static readonly string[] RealImports = { "LoadLibraryExW", "LoadLibraryA", "GetProcAddress" };
+
+    private sealed class Layout : IDisposable
+    {
+        public string Root { get; } = Path.Combine(Path.GetTempPath(), "shifttrace-apphost-" + Guid.NewGuid().ToString("N"));
+        public string AppDir => Path.Combine(Root, "app");
+        public string Template => Path.Combine(Root, "tpl", "apphost.exe");
+        public string Exe => Path.Combine(AppDir, "ShiftTrace.Fake.exe");
+        public Layout(byte[] template, byte[]? candidate, bool sibling = true, byte[]? siblingBytes = null)
+        {
+            Directory.CreateDirectory(AppDir); Directory.CreateDirectory(Path.GetDirectoryName(Template)!);
+            File.WriteAllBytes(Template, template);
+            if (candidate is not null) File.WriteAllBytes(Exe, candidate);
+            if (sibling)
+            {
+                if (siblingBytes is null) File.Copy(typeof(Audits).Assembly.Location, Path.Combine(AppDir, "ShiftTrace.Fake.dll"));
+                else File.WriteAllBytes(Path.Combine(AppDir, "ShiftTrace.Fake.dll"), siblingBytes);
+            }
+        }
+        public void Dispose() => Directory.Delete(Root, true);
+    }
+
+    private static AuditPolicy Policy() => AuditPolicy.Load(Path.Combine(SourceScannerTests.RepoRoot(), "security", "audit-policy.json"));
+    private static List<Finding> Failures(CheckResult r) => r.Findings.Where(f => f.Severity == Severity.Failure).ToList();
+    private static ApphostOutcome Outcome(byte[] candidate, string[]? tplFuncs = null)
+    {
+        using var l = new Layout(SyntheticApphost.Template(tplFuncs ?? RealImports), candidate);
+        return ApphostVerifier.Verify(l.Exe, new[] { l.Template }, Policy()).Outcome;
+    }
+
+    [Fact]
+    public void VerifiedStandardApphost_IsAcceptedAndLoadLibraryAIsTolerated()
+    {
+        using var l = new Layout(SyntheticApphost.Template(RealImports), SyntheticApphost.Published(RealImports, "ShiftTrace.Fake.dll"));
+        Assert.Equal(ApphostOutcome.Verified, ApphostVerifier.Verify(l.Exe, new[] { l.Template }, Policy()).Outcome);
+        var r = Audits.BinaryScan(new[] { l.AppDir }, Policy(), new[] { l.Template });
+        Assert.True(r.Executed);
+        Assert.Empty(Failures(r));
+        Assert.Contains(r.Findings, f => f.Message.StartsWith("Doğrulanmış standart"));
+    }
+
+    [Fact]
+    public void FakeNativeExeWithSameNameAndNoSiblingDll_IsRejected()
+    {
+        using var l = new Layout(SyntheticApphost.Template(RealImports), SyntheticApphost.Published(RealImports, "ShiftTrace.Fake.dll", seed: 0x22), sibling: false);
+        Assert.Equal(ApphostOutcome.Rejected, ApphostVerifier.Verify(l.Exe, new[] { l.Template }, Policy()).Outcome);
+        Assert.Contains(Failures(Audits.BinaryScan(new[] { l.AppDir }, Policy(), new[] { l.Template })), f => f.Message.Contains("Doğrulanmamış"));
+    }
+
+    [Fact]
+    public void FakeExeWithSiblingDll_IsRejectedBecauseTheCodeDiffers()
+    {
+        using var l = new Layout(SyntheticApphost.Template(RealImports), SyntheticApphost.Published(RealImports, "ShiftTrace.Fake.dll", seed: 0x22));
+        var v = ApphostVerifier.Verify(l.Exe, new[] { l.Template }, Policy());
+        Assert.Equal(ApphostOutcome.Rejected, v.Outcome);
+        Assert.Contains(v.Problems, p => p.Contains(".text"));
+        Assert.Contains(Failures(Audits.BinaryScan(new[] { l.AppDir }, Policy(), new[] { l.Template })), f => f.Message.Contains("Doğrulanmamış"));
+    }
+
+    [Fact]
+    public void LoadLibraryAInApplicationCode_IsRejectedInBinaryAndSource()
+    {
+        var dir = BinaryScanTests.BuildFixture(tb => tb.DefinePInvokeMethod("LoadLibraryA", "kernel32.dll", MethodAttributes.Public | MethodAttributes.Static | MethodAttributes.PinvokeImpl,
+            CallingConventions.Standard, typeof(IntPtr), new[] { typeof(string) }, CallingConvention.Winapi, CharSet.Ansi));
+        try
+        {
+            var policy = Policy();
+            var r = Audits.BinaryScan(new[] { dir }, policy, Array.Empty<string>());
+            Assert.Contains(Failures(r), f => f.Message.Contains("Yasaklı P/Invoke") && f.Message.Contains("LoadLibraryA"));
+            Assert.NotEmpty(SourceScanner.Scan("[DllImport(\"kernel32.dll\")] static extern IntPtr LoadLibraryA(string name);", policy.ForbiddenSourceTokens));
+            Assert.NotEmpty(SourceScanner.Scan("[DllImport(\"kernel32.dll\", EntryPoint = \"LoadLibraryA\")] static extern IntPtr Load(string name);", policy.ForbiddenSourceTokens));
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [Fact]
+    public void LoadLibraryAImportInUnverifiedNativeFile_IsRejected()
+    {
+        // Şablonla eşleşmeyen yerel exe: LoadLibraryA hoşgörüsü UYGULANMAZ.
+        using var l = new Layout(SyntheticApphost.Template(RealImports), SyntheticApphost.Published(RealImports, "ShiftTrace.Fake.dll", seed: 0x33));
+        Assert.Contains(Failures(Audits.BinaryScan(new[] { l.AppDir }, Policy(), new[] { l.Template })), f => f.Message.Contains("Doğrulanmamış"));
+        // Şablon hiç verilmezse de reddedilir.
+        Assert.Contains(Failures(Audits.BinaryScan(new[] { l.AppDir }, Policy())), f => f.Message.Contains("şablonu sağlanmadı"));
+    }
+
+    [Fact]
+    public void OtherForbiddenImportsInsideVerifiedApphost_AreRejected()
+    {
+        var funcs = new[] { "LoadLibraryA", "GetProcAddress", "OpenProcess" };
+        using var l = new Layout(SyntheticApphost.Template(funcs), SyntheticApphost.Published(funcs, "ShiftTrace.Fake.dll"));
+        Assert.Equal(ApphostOutcome.Verified, ApphostVerifier.Verify(l.Exe, new[] { l.Template }, Policy()).Outcome);
+        var failures = Failures(Audits.BinaryScan(new[] { l.AppDir }, Policy(), new[] { l.Template }));
+        Assert.Contains(failures, f => f.Message.Contains("KERNEL32.dll!OpenProcess"));
+        Assert.DoesNotContain(failures, f => f.Message.Contains("LoadLibraryA"));
+        Assert.DoesNotContain(failures, f => f.Message.Contains("GetProcAddress"));
+    }
+
+    [Fact]
+    public void ToleranceDoesNotApplyToImportsFromOtherDlls()
+    {
+        using var l = new Layout(SyntheticApphost.Template(RealImports, "EVIL.dll"), SyntheticApphost.Published(RealImports, "ShiftTrace.Fake.dll", dll: "EVIL.dll"));
+        Assert.Contains(Failures(Audits.BinaryScan(new[] { l.AppDir }, Policy(), new[] { l.Template })), f => f.Message.Contains("EVIL.dll!LoadLibraryA"));
+    }
+
+    [Fact]
+    public void ImportsDifferingFromTemplate_AreRejected()
+    {
+        using var l = new Layout(SyntheticApphost.Template(RealImports), SyntheticApphost.Published(new[] { "LoadLibraryExW", "LoadLibraryA", "GetProcAddress", "OpenProcess" }, "ShiftTrace.Fake.dll"));
+        var v = ApphostVerifier.Verify(l.Exe, new[] { l.Template }, Policy());
+        Assert.Equal(ApphostOutcome.Rejected, v.Outcome);
+        Assert.Contains(v.Problems, p => p.Contains(".rdata") || p.Contains("içe aktarma"));
+    }
+
+    [Fact]
+    public void NoTemplateProvided_Fails()
+    {
+        using var l = new Layout(SyntheticApphost.Template(RealImports), SyntheticApphost.Published(RealImports, "ShiftTrace.Fake.dll"));
+        var r = Audits.BinaryScan(new[] { l.AppDir }, Policy());
+        Assert.True(r.Executed);
+        Assert.NotEmpty(Failures(r));
+    }
+
+    [Fact]
+    public void UnreadableOrInvalidTemplate_IsIncomplete()
+    {
+        using var l = new Layout(SyntheticApphost.Template(RealImports), SyntheticApphost.Published(RealImports, "ShiftTrace.Fake.dll"));
+        var missing = Audits.BinaryScan(new[] { l.AppDir }, Policy(), new[] { Path.Combine(l.Root, "yok", "apphost.exe") });
+        Assert.False(missing.Executed); Assert.NotNull(missing.NotExecutedReason); Assert.Empty(Failures(missing));
+        var garbage = Path.Combine(l.Root, "garbage.exe"); File.WriteAllText(garbage, "bu bir apphost şablonu değil");
+        Assert.False(Audits.BinaryScan(new[] { l.AppDir }, Policy(), new[] { garbage }).Executed);
+    }
+
+    [Fact]
+    public void PlaceholderTampering_IsRejected()
+    {
+        Assert.Equal(ApphostOutcome.Rejected, Outcome(SyntheticApphost.Published(RealImports, "Other.dll")));                          // ad exe ile uyuşmuyor
+        Assert.Equal(ApphostOutcome.Rejected, Outcome(SyntheticApphost.Published(RealImports, "sub\\ShiftTrace.Fake.dll")));           // dizin ayırıcı
+        Assert.Equal(ApphostOutcome.Rejected, Outcome(SyntheticApphost.Published(RealImports, null)));                                 // bağlanmamış yer tutucu
+        Assert.Equal(ApphostOutcome.Rejected, Outcome(SyntheticApphost.Published(RealImports, "ShiftTrace.Fake.dll", tweak: s => s[2].Data[SyntheticApphost.AppOffset + 40] = 0x41)));  // NUL sonrası artık veri
+        Assert.Equal(ApphostOutcome.Rejected, Outcome(SyntheticApphost.Published(RealImports, "ShiftTrace.Fake.dll", tweak: s => s[2].Data[SyntheticApphost.SearchOffset] = 1)));       // .NET arama tamponu değişmiş
+    }
+
+    [Fact]
+    public void ExtraSectionsOverlayAndExecutableRsrc_AreRejected()
+    {
+        Assert.Equal(ApphostOutcome.Rejected, Outcome(SyntheticApphost.Published(RealImports, "ShiftTrace.Fake.dll", tweak: s => s.Insert(4, new TSec(".evil", SyntheticApphost.Pattern(0x40, 9), TestPe.RData)))));
+        Assert.Equal(ApphostOutcome.Rejected, Outcome(SyntheticApphost.Published(RealImports, "ShiftTrace.Fake.dll", overlay: new byte[] { 1, 2, 3 })));
+        Assert.Equal(ApphostOutcome.Rejected, Outcome(SyntheticApphost.Published(RealImports, "ShiftTrace.Fake.dll", tweak: s => s[4] = s[4] with { Chars = TestPe.Code })));
+    }
+
+    [Fact]
+    public void SubsystemOtherThanCuiOrGui_IsRejected() =>
+        Assert.Equal(ApphostOutcome.Rejected, Outcome(SyntheticApphost.Published(RealImports, "ShiftTrace.Fake.dll", subsystem: 1)));
+
+    [Fact]
+    public void SiblingThatIsNotManaged_IsRejected()
+    {
+        using var l = new Layout(SyntheticApphost.Template(RealImports), SyntheticApphost.Published(RealImports, "ShiftTrace.Fake.dll"), siblingBytes: Encoding.ASCII.GetBytes("not an assembly"));
+        Assert.Equal(ApphostOutcome.Rejected, ApphostVerifier.Verify(l.Exe, new[] { l.Template }, Policy()).Outcome);
+    }
+
+    [Fact]
+    public void PinPolicy_RequiredPinRejectsUnpinnedAndReportsPinnedTemplates()
+    {
+        var tpl = SyntheticApphost.Template(RealImports);
+        using var l = new Layout(tpl, SyntheticApphost.Published(RealImports, "ShiftTrace.Fake.dll"));
+        var sha = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(tpl)).ToLowerInvariant();
+        var unpinned = Policy() with { RequirePinnedApphostTemplate = true, TrustedApphostTemplates = new() };
+        Assert.Equal(ApphostOutcome.Rejected, ApphostVerifier.Verify(l.Exe, new[] { l.Template }, unpinned).Outcome);
+        var pinned = unpinned with { TrustedApphostTemplates = new() { new TrustedTemplate(sha, "test") } };
+        var v = ApphostVerifier.Verify(l.Exe, new[] { l.Template }, pinned);
+        Assert.Equal(ApphostOutcome.Verified, v.Outcome); Assert.True(v.TemplatePinned);
+    }
+
+    [Fact]
+    public void NativeExeWithoutTemplate_IsFlagged()
+    {
+        using var l = new Layout(SyntheticApphost.Template(RealImports), SyntheticApphost.Published(RealImports, "ShiftTrace.Fake.dll"));
+        Assert.Contains(Failures(Audits.BinaryScan(new[] { l.AppDir }, Policy())), f => f.Message.Contains("Doğrulanmamış"));
+    }
+
+    [Fact]
+    public void NativeExeWithoutSiblingDll_IsFlagged()
+    {
+        using var l = new Layout(SyntheticApphost.Template(RealImports), SyntheticApphost.Published(RealImports, "ShiftTrace.Fake.dll"), sibling: false);
+        Assert.Contains(Failures(Audits.BinaryScan(new[] { l.AppDir }, Policy(), new[] { l.Template })), f => f.Message.Contains("Doğrulanmamış"));
+    }
+
+    [Fact]
+    public void VerifiedApphost_OnlyNonTolerableImportsFail()
+    {
+        var funcs = new[] { "OpenProcess", "GetProcAddress" };
+        using var l = new Layout(SyntheticApphost.Template(funcs), SyntheticApphost.Published(funcs, "ShiftTrace.Fake.dll"));
+        var failures = Failures(Audits.BinaryScan(new[] { l.AppDir }, Policy(), new[] { l.Template }));
+        Assert.Contains(failures, f => f.Message.Contains("KERNEL32.dll!OpenProcess"));
+        Assert.DoesNotContain(failures, f => f.Message.Contains("GetProcAddress"));
+        Assert.DoesNotContain(failures, f => f.Message.Contains("Doğrulanmamış"));
     }
 }

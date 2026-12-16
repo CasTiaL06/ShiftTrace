@@ -160,7 +160,11 @@ internal sealed class ScenarioRunner
     // ---- alt süreçler ------------------------------------------------------------------------------------------------
     private Process SpawnChild(string mode, int lifetimeMs, int count, bool shutdownWhileOpen)
     {
-        var psi = new ProcessStartInfo(Environment.ProcessPath ?? throw new InvalidOperationException("Süreç yolu yok")) { UseShellExecute = false };
+        var host = Environment.ProcessPath ?? throw new InvalidOperationException("Süreç yolu yok");
+        var psi = new ProcessStartInfo(host) { UseShellExecute = false };
+        // UseAppHost=false (DLL tabanlı) dağıtımda çalışan süreç "dotnet"tir: uygulama dll'i ilk argüman olmalı.
+        if (string.Equals(Path.GetFileNameWithoutExtension(host), "dotnet", StringComparison.OrdinalIgnoreCase))
+            psi.ArgumentList.Add(System.Reflection.Assembly.GetEntryAssembly()?.Location ?? throw new InvalidOperationException("Giriş assembly yolu yok"));
         foreach (var a in new[] { "--child", mode, "--session-dir", _dir, "--session-id", _sessionId, "--lifetime-ms", lifetimeMs.ToString(), "--count", count.ToString() })
             psi.ArgumentList.Add(a);
         if (_waitForProbe) psi.ArgumentList.Add("--require-ack");

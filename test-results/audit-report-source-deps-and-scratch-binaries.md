@@ -1,8 +1,8 @@
 # ShiftTrace güvenlik denetimi: PASS
 
 ## source-scan: ok
-- [Info] tools/ShiftTrace.Simulator/ScenarioRunner.cs:168: 'Process.Start' politika istisnasıyla izinli (tools/ShiftTrace.Simulator)
-- [Info] -: 27 kaynak dosyası tarandı.
+- [Info] tools/ShiftTrace.Simulator/ScenarioRunner.cs:172: 'Process.Start' politika istisnasıyla izinli (tools/ShiftTrace.Simulator)
+- [Info] -: 29 kaynak dosyası tarandı.
 
 ## dependencies: ok
 - [Info] Microsoft.NET.Test.Sdk: [17.13.0] · MIT · yalnızca test · Test çalıştırıcı altyapısı (yalnızca test projeleri).

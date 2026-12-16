@@ -9,14 +9,14 @@
         {
           "Check": "source-scan",
           "Severity": 0,
-          "Location": "tools/ShiftTrace.Simulator/ScenarioRunner.cs:168",
+          "Location": "tools/ShiftTrace.Simulator/ScenarioRunner.cs:172",
           "Message": "\u0027Process.Start\u0027 politika istisnas\u0131yla izinli (tools/ShiftTrace.Simulator)"
         },
         {
           "Check": "source-scan",
           "Severity": 0,
           "Location": "-",
-          "Message": "27 kaynak dosyas\u0131 tarand\u0131."
+          "Message": "29 kaynak dosyas\u0131 tarand\u0131."
         }
       ]
     },

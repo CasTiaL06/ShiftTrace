@@ -30,3 +30,6 @@
 - Konsol senaryosunun sonucu "varsayılan terminal uygulaması" ayarına bağlıdır (Windows Terminal ise pencere başka süreçte olabilir): olaylar BestEffort.
 - Çoklu monitör senaryosu tek monitörde **ATLANIR** (başarılı sayılmaz). Farklı DPI'lı monitörlerde yerleşim yaklaşık olabilir.
 - Manuel Alt-Tab: yalnızca gözlem; geçişleri siz yaparsınız, sonuçta "eşleşmeyen gözlem" olarak listelenir.
+
+## DLL tabanlı çalıştırma (`package.ps1 -NoAppHost` yedek paketi)
+Pakette `.exe` yoktur: `dotnet ShiftTrace.Simulator.dll` ve `dotnet ShiftTrace.EventProbe.dll watch --manifest "<yol>\session.json"`. Simülatör alt süreçleri de `dotnet` ile başlatır. Bu yol Windows'ta henüz denenmedi.

@@ -1,11 +1,11 @@
 {
   "forbiddenSourceTokens": [
-    "OpenProcess", "NtOpenProcess", "OpenProcessToken", "QueryFullProcessImageName", "GetModuleFileNameEx", "ReadProcessMemory", "WriteProcessMemory",
+    "OpenProcess", "NtOpenProcess", "OpenProcessToken", "QueryFullProcessImageName", "QueryFullProcessImageNameA", "QueryFullProcessImageNameW", "GetModuleFileNameEx", "ReadProcessMemory", "WriteProcessMemory",
     "VirtualAllocEx", "VirtualProtectEx", "CreateRemoteThread", "NtCreateThreadEx", "QueueUserAPC", "SetThreadContext", "SuspendThread",
-    "SetWindowsHookEx", "WH_KEYBOARD_LL", "WH_MOUSE_LL", "RegisterRawInputDevices", "GetRawInputData", "GetAsyncKeyState", "GetKeyboardState",
+    "SetWindowsHookEx", "SetWindowsHookExA", "SetWindowsHookExW", "WH_KEYBOARD_LL", "WH_MOUSE_LL", "RegisterRawInputDevices", "GetRawInputData", "GetAsyncKeyState", "GetKeyboardState",
     "WINEVENT_INCONTEXT", "SendInput", "keybd_event", "mouse_event", "SendKeys",
-    "SetForegroundWindow", "SwitchToThisWindow", "ShowWindow", "ShowWindowAsync", "BringWindowToTop", "PostMessage", "SendMessage", "SendMessageTimeout",
-    "LoadLibrary", "LoadLibraryEx", "GetProcAddress", "NativeLibrary", "GetDelegateForFunctionPointer",
+    "SetForegroundWindow", "SwitchToThisWindow", "ShowWindow", "ShowWindowAsync", "BringWindowToTop", "PostMessage", "PostMessageA", "PostMessageW", "SendMessage", "SendMessageA", "SendMessageW", "SendMessageTimeout", "SendMessageTimeoutA", "SendMessageTimeoutW",
+    "LoadLibrary", "LoadLibraryA", "LoadLibraryW", "LoadLibraryEx", "LoadLibraryExA", "LoadLibraryExW", "GetProcAddress", "NativeLibrary", "GetDelegateForFunctionPointer",
     "CopyFromScreen", "PrintWindow", "BitBlt", "ManagementObjectSearcher", "ManagementEventWatcher", "TraceEventSession", "AutomationElement",
     "Process.GetProcesses", "Process.GetProcessById", "Process.GetProcessesByName", "Process.GetCurrentProcess", "Process.Start", "MainModule"
   ],
@@ -18,9 +18,12 @@
     { "project": "tools/ShiftTrace.Simulator", "api": "Process.Start", "reason": "Simülatör YALNIZCA kendi test alt süreçlerini (kendi exe'sini) başlatır; PID'ler manifeste yazılır. Süreç numaralandırma API'leri yasak kalır." },
     { "project": "ShiftTrace.Simulator", "api": "Process::Start", "reason": "Aynı istisna (derlenmiş assembly denetimi)." }
   ],
-  "apphostTolerated": [ "LoadLibraryExW", "LoadLibraryW", "GetProcAddress" ],
+  "apphostTolerated": [ "LoadLibraryExW", "LoadLibraryA", "GetProcAddress" ],
+  "requirePinnedApphostTemplate": false,
+  "trustedApphostTemplates": [
+    { "sha256": "78da88eed65d47bda232f637c2c9e3e5fb015495fb4cd77c7b59620c24a19e27", "description": ".NET 10.0.0 win-x64 apphost.exe: YEREL GÖZLEM (conda-forge dotnet-sdk 10.0.100 paketinden); Microsoft NuGet paketiyle henüz karşılaştırılmadı." }
+  ],
   "allowedNativeFiles": [],
-  "allowedApphosts": [ "ShiftTrace.Simulator.exe", "ShiftTrace.EventProbe.exe" ],
   "allowedAssemblyPrefixes": [ "ShiftTrace." ],
   "allowedLicenses": [ "MIT", "Apache-2.0" ],
   "forbiddenFileExtensions": [ ".sys", ".inf", ".cat", ".vxd" ],

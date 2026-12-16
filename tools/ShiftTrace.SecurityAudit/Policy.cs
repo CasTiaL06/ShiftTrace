@@ -16,8 +16,9 @@ public sealed record AuditPolicy(
     List<DependencyEntry> Dependencies,
     List<string> ForbiddenFileExtensions)
 {
-    /// <summary>Standart .NET apphost'u olan yerel exe'ler: AD ile açıkça listelenir; yanında aynı adlı yönetilen .dll şarttır.</summary>
-    public List<string> AllowedApphosts { get; init; } = new();
+    /// <summary>İsteğe bağlı pin: bilinen şablon SHA-256 değerleri. RequirePinnedApphostTemplate=true ise yalnızca bunlar kabul edilir.</summary>
+    public List<TrustedTemplate> TrustedApphostTemplates { get; init; } = new();
+    public bool RequirePinnedApphostTemplate { get; init; }
 
     public static AuditPolicy Load(string path) =>
         JsonSerializer.Deserialize<AuditPolicy>(File.ReadAllText(path), new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
@@ -27,6 +28,8 @@ public sealed record AuditPolicy(
     public bool IsAllowed(string projectKey, string api) =>
         Allow.Any(a => string.Equals(a.Project, projectKey, StringComparison.OrdinalIgnoreCase) && string.Equals(a.Api, api, StringComparison.Ordinal));
 }
+
+public sealed record TrustedTemplate(string Sha256, string Description);
 
 public enum Severity { Info, Failure }
 public sealed record Finding(string Check, Severity Severity, string Location, string Message);
