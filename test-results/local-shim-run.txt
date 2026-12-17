@@ -58,6 +58,8 @@ PASS  DllPackageAuditTests.RuntimeConfig_MissingSelfContainedWrongFrameworkInval
 PASS  DllPackageAuditTests.PackageModel_MissingDirectory_IsIncomplete
 PASS  DllPackageAuditTests.CiAndScripts_UseTheDllBasedPackagingContract
 PASS  DllPackageAuditTests.ApphostVerifierMechanism_IsKeptInThePolicyAndTool
+PASS  DllPackageAuditTests.PowerShellScripts_NeverSplatScalarVariables
+PASS  DllPackageAuditTests.PackageScript_PassesAnExplicitArgumentArrayAndLogsIt
 PASS  EventMatcherTests.ExactMatch_ComputesLatency
 PASS  EventMatcherTests.WrongHwnd_IsNotMatched
 PASS  EventMatcherTests.ObservedTooLate_IsNotMatched
@@ -106,4 +108,4 @@ PASS  TimeTests.ElapsedMs_BackwardsIsNegative
 PASS  TimeTests.IsAfter_WorksAcrossWrap
 PASS  TimeTests.MonotonicClock_NeverGoesBackwards
 
-ÖZET: geçen=107 başarısız=0 atlanan=0
+ÖZET: geçen=109 başarısız=0 atlanan=0

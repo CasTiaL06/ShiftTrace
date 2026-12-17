@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using ShiftTrace.Core.Session;
 using ShiftTrace.SecurityAudit;
 using Xunit;
@@ -207,5 +208,36 @@ public class DllPackageAuditTests
         Assert.Contains("LoadLibraryA", policy.ForbiddenSourceTokens);
         Assert.Contains("LoadLibraryW", policy.ForbiddenSourceTokens);
         Assert.Equal(ApphostOutcome.Rejected, ApphostVerifier.Verify(Path.Combine(Path.GetTempPath(), "yok.exe"), Array.Empty<string>(), policy).Outcome);
+    }
+
+    // ---- PowerShell argüman aktarımı (FAZ 01A.3.1): "@degisken" splat'i yalnızca açık dizilerle yapılmalı ----
+    [Fact]
+    public void PowerShellScripts_NeverSplatScalarVariables()
+    {
+        var scripts = Directory.GetFiles(Path.Combine(SourceScannerTests.RepoRoot(), "scripts"), "*.ps1");
+        Assert.NotEmpty(scripts);
+        foreach (var path in scripts)
+        {
+            var text = Regex.Replace(File.ReadAllText(path), @"(?m)#.*$", "");            // yorumları yok say
+            foreach (var name in Regex.Matches(text, @"(?<![\w$@])@([A-Za-z_]\w*)").Select(m => m.Groups[1].Value).Distinct())
+            {
+                bool typedArray = Regex.IsMatch(text, @"\[string\[\]\]\s*\$" + name + @"\b") || Regex.IsMatch(text, @"\$" + name + @"\s*=\s*@\(");
+                bool fromIfExpression = Regex.IsMatch(text, @"\$" + name + @"\s*=\s*if\b");
+                Assert.True(typedArray, $"{Path.GetFileName(path)}: @{name} açık bir [string[]] dizisi olarak tanımlanmalı.");
+                Assert.False(fromIfExpression, $"{Path.GetFileName(path)}: @{name} bir 'if' ifadesinden atanmış (tek eleman string'e dönüşür).");
+            }
+        }
+    }
+
+    [Fact]
+    public void PackageScript_PassesAnExplicitArgumentArrayAndLogsIt()
+    {
+        var package = File.ReadAllText(Path.Combine(SourceScannerTests.RepoRoot(), "scripts", "package.ps1"));
+        Assert.Contains("[string[]]$publishArgs", package);
+        Assert.Contains("& dotnet @publishArgs", package);
+        Assert.Contains("Write-Host \"dotnet $($publishArgs -join ' ')\"", package);
+        Assert.Contains("'-p:UseAppHost=false'", package);
+        Assert.Contains("'-r', 'win-x64', '--self-contained', 'false'", package);
+        Assert.DoesNotContain("@extra", package);
     }
 }

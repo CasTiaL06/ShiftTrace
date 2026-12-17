@@ -1,0 +1,46 @@
+# PowerShell argüman aktarımı kontrolü (gerçek PowerShell 7.7.0, Linux; sahte 'dotnet' yalnızca argv yazdırır). Bu, Windows'ta gerçek dotnet/pwsh koşusu DEĞİLDİR.
+
+## 1) Kök neden yeniden üretimi (eski kalıp)
+tür: String
+MOCK dotnet ARGC=23
+  [1] <publish>
+  [2] <X>
+  [3] <-o>
+  [4] <D>
+  [5] <->
+  [6] <p>
+  [7] <:>
+  [8] <U>
+  [9] <s>
+  [10] <e>
+
+## 2) Düzeltilmiş package.ps1: -NoAppHost, varsayılan, -WithAppHost (yalnız 'dotnet ...' satırları)
+--- package.ps1 -NoAppHost
+dotnet publish /home/claude/ShiftTrace/tools/ShiftTrace.Simulator -c Release -r win-x64 --self-contained false -o /home/claude/ShiftTrace/artifacts/packages/ShiftTrace.Simulator-portable-DEVELOPMENT-TEST-ONLY -p:UseAppHost=false
+MOCK dotnet ARGC=11
+dotnet publish /home/claude/ShiftTrace/tools/ShiftTrace.EventProbe -c Release -r win-x64 --self-contained false -o /home/claude/ShiftTrace/artifacts/packages/ShiftTrace.EventProbe-portable-DEVELOPMENT-TEST-ONLY -p:UseAppHost=false
+MOCK dotnet ARGC=11
+dotnet run --project /home/claude/ShiftTrace/tools/ShiftTrace.SecurityAudit -c Release -- hash --dir /home/claude/ShiftTrace/artifacts/packages --out /home/claude/ShiftTrace/artifacts/packages/SHA256SUMS.txt
+MOCK dotnet ARGC=11
+EXIT=0
+--- package.ps1 
+dotnet publish /home/claude/ShiftTrace/tools/ShiftTrace.Simulator -c Release -r win-x64 --self-contained false -o /home/claude/ShiftTrace/artifacts/packages/ShiftTrace.Simulator-portable-DEVELOPMENT-TEST-ONLY -p:UseAppHost=false
+MOCK dotnet ARGC=11
+dotnet publish /home/claude/ShiftTrace/tools/ShiftTrace.EventProbe -c Release -r win-x64 --self-contained false -o /home/claude/ShiftTrace/artifacts/packages/ShiftTrace.EventProbe-portable-DEVELOPMENT-TEST-ONLY -p:UseAppHost=false
+MOCK dotnet ARGC=11
+dotnet run --project /home/claude/ShiftTrace/tools/ShiftTrace.SecurityAudit -c Release -- hash --dir /home/claude/ShiftTrace/artifacts/packages --out /home/claude/ShiftTrace/artifacts/packages/SHA256SUMS.txt
+MOCK dotnet ARGC=11
+EXIT=0
+--- package.ps1 -WithAppHost
+dotnet publish /home/claude/ShiftTrace/tools/ShiftTrace.Simulator -c Release -r win-x64 --self-contained false -o /home/claude/ShiftTrace/artifacts/packages/ShiftTrace.Simulator-portable-DEVELOPMENT-TEST-ONLY
+MOCK dotnet ARGC=10
+dotnet publish /home/claude/ShiftTrace/tools/ShiftTrace.EventProbe -c Release -r win-x64 --self-contained false -o /home/claude/ShiftTrace/artifacts/packages/ShiftTrace.EventProbe-portable-DEVELOPMENT-TEST-ONLY
+MOCK dotnet ARGC=10
+dotnet run --project /home/claude/ShiftTrace/tools/ShiftTrace.SecurityAudit -c Release -- hash --dir /home/claude/ShiftTrace/artifacts/packages --out /home/claude/ShiftTrace/artifacts/packages/SHA256SUMS.txt
+MOCK dotnet ARGC=11
+EXIT=0
+
+## 3) audit.ps1 / build.ps1 / test.ps1 argüman satırları
+dotnet run --project /home/claude/ShiftTrace/tools/ShiftTrace.SecurityAudit -c Release --no-launch-profile -- audit --root /home/claude/ShiftTrace --policy /home/claude/ShiftTrace/security/audit-policy.json --out /home/claude/ShiftTrace/artifacts/audit --bin /tmp/fakebin1 --expect-no-native
+apphost şablon adayı sayısı: 0
+dotnet run --project /home/claude/ShiftTrace/tools/ShiftTrace.SecurityAudit -c Release --no-launch-profile -- audit --root /home/claude/ShiftTrace --policy /home/claude/ShiftTrace/security/audit-policy.json --out /home/claude/ShiftTrace/artifacts/audit --bin /tmp/fakebin1

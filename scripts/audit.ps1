@@ -4,7 +4,7 @@ param([string[]]$BinDirs = @(), [string]$Configuration = 'Release', [switch]$Exp
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $out = Join-Path $root 'artifacts/audit'; New-Item -ItemType Directory -Force $out | Out-Null
-$args2 = @('audit', '--root', $root, '--policy', "$root/security/audit-policy.json", '--out', $out)
+[string[]]$args2 = @('audit', '--root', $root, '--policy', "$root/security/audit-policy.json", '--out', $out)
 foreach ($b in $BinDirs) { $args2 += @('--bin', $b) }
 
 if ($ExpectNoNative) { $args2 += '--expect-no-native' }
@@ -26,7 +26,9 @@ else {
   foreach ($t in ($templates | Select-Object -Unique)) { $args2 += @('--apphost-template', $t) }
   Write-Host "apphost şablon adayı sayısı: $(($templates | Select-Object -Unique).Count)"
 }
-dotnet run --project "$root/tools/ShiftTrace.SecurityAudit" -c $Configuration --no-launch-profile -- @args2
+[string[]]$runArgs = @('run', '--project', (Join-Path $root 'tools/ShiftTrace.SecurityAudit'), '-c', $Configuration, '--no-launch-profile', '--') + $args2
+Write-Host "dotnet $($runArgs -join ' ')"
+& dotnet @runArgs
 $code = $LASTEXITCODE
 
 # Doğrudan + geçişli bağımlılık listesi ve güvenlik açığı kontrolü (ağ gerekir; yürütülemezse INCOMPLETE)
