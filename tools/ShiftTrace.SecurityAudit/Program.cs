@@ -3,7 +3,7 @@ using System.Text.Json;
 using ShiftTrace.SecurityAudit;
 
 // Kullanım:
-//   audit --root <repo> --policy <json> [--bin <dir>]... [--apphost-template <apphost.exe>]... [--out <dir>]
+//   audit --root <repo> --policy <json> [--bin <dir>]... [--apphost-template <apphost.exe>]... [--expect-no-native] [--out <dir>]
 //   hash  --dir <dir> --out <SHA256SUMS.txt>
 // Çıkış kodları: 0 = PASS, 1 = FAIL, 2 = INCOMPLETE (bir denetim yürütülemedi), 64 = kullanım hatası.
 static string? Opt(string[] a, string name) { int i = Array.IndexOf(a, name); return i >= 0 && i + 1 < a.Length ? a[i + 1] : null; }
@@ -25,8 +25,10 @@ try
     var root = Opt(args, "--root"); var policyPath = Opt(args, "--policy");
     if (root is null || policyPath is null || !File.Exists(policyPath)) { Console.Error.WriteLine("audit: --root ve mevcut --policy gerekli."); return 2; }
     var policy = AuditPolicy.Load(policyPath);
-    var results = new List<CheckResult> { Audits.SourceScan(root, policy), Audits.Dependencies(root, policy), Audits.BinaryScan(Opts(args, "--bin"), policy, Opts(args, "--apphost-template")) };
+    bool expectNoNative = args.Contains("--expect-no-native");
+    var results = new List<CheckResult> { Audits.SourceScan(root, policy), Audits.Dependencies(root, policy), Audits.BinaryScan(Opts(args, "--bin"), policy, Opts(args, "--apphost-template"), expectNoNative) };
 
+    if (expectNoNative) results.Add(Audits.PackageModel(Opts(args, "--bin")));
     int failures = results.SelectMany(r => r.Findings).Count(f => f.Severity == Severity.Failure);
     bool incomplete = results.Any(r => !r.Executed);
     string status = failures > 0 ? "FAIL" : incomplete ? "INCOMPLETE" : "PASS";

@@ -1,15 +1,30 @@
-# DEVELOPMENT TEST ONLY paketleri üretir (framework-dependent, win-x64). Nihai ShiftTrace Setup/Portable DEĞİLDİR.
-param([string]$Configuration = 'Release', [switch]$NoAppHost)  # -NoAppHost: yerel .exe üretmez (DLL tabanlı test dağıtımı); yalnızca doğrulama başarısız olursa yedek yol
+# DEVELOPMENT TEST ONLY paketleri üretir: VARSAYILAN = DLL tabanlı, framework-dependent (UseAppHost=false), win-x64.
+# Nihai ShiftTrace Setup/Portable DEĞİLDİR. -WithAppHost yalnızca ileride nihai dağıtımın yeniden değerlendirilmesi içindir.
+param([string]$Configuration = 'Release', [switch]$NoAppHost, [switch]$WithAppHost)
 $ErrorActionPreference = 'Stop'
+$useAppHost = $WithAppHost.IsPresent -and -not $NoAppHost.IsPresent
 $root = Split-Path $PSScriptRoot -Parent
 $art = Join-Path $root 'artifacts/packages'
 Remove-Item $art -Recurse -Force -ErrorAction SilentlyContinue
 foreach ($tool in 'ShiftTrace.Simulator', 'ShiftTrace.EventProbe') {
   $dir = Join-Path $art "$tool-portable-DEVELOPMENT-TEST-ONLY"
-  $extra = if ($NoAppHost) { @('-p:UseAppHost=false') } else { @() }
+  $extra = if ($useAppHost) { @() } else { @('-p:UseAppHost=false') }
   dotnet publish "$root/tools/$tool" -c $Configuration -r win-x64 --self-contained false -o $dir @extra
   if ($LASTEXITCODE) { exit $LASTEXITCODE }
-  Set-Content (Join-Path $dir 'DEVELOPMENT-TEST-ONLY.txt') "DEVELOPMENT TEST ONLY`nBu araç yalnızca izole bir Windows ortamında (Steam/anti-cheat YOK) kullanılmak içindir.`nGerçek oyunlarla kullanmayın. Anti-cheat uyumluluğu hakkında HİÇBİR iddia taşımaz.`n(-NoAppHost paketinde .exe yoktur: dotnet ShiftTrace.<Araç>.dll ile çalıştırın.)"
+  if (-not $useAppHost) {
+    # Hızlı yerel kontrol (asıl denetim: audit.ps1 -ExpectNoNative): DLL tabanlı pakette .exe ve eksik runtimeconfig olmamalı.
+    $exes = Get-ChildItem $dir -Filter *.exe -Recurse -ErrorAction SilentlyContinue
+    if ($exes) { [Console]::Error.WriteLine("DLL tabanlı pakette .exe bulundu: $($exes.FullName -join ', ')"); exit 1 }
+    if (-not (Test-Path (Join-Path $dir "$tool.runtimeconfig.json"))) { [Console]::Error.WriteLine("$tool.runtimeconfig.json yok"); exit 1 }
+  }
+  $run = if ($useAppHost) { "$tool.exe" } else { "dotnet $tool.dll" }
+  $note = @(
+    'DEVELOPMENT TEST ONLY',
+    'Bu araç yalnızca izole bir Windows ortamında (Steam/anti-cheat YOK) kullanılmak içindir.',
+    'Gerçek oyunlarla kullanmayın. Anti-cheat uyumluluğu hakkında HİÇBİR iddia taşımaz.',
+    "Çalıştırma: $run   (.NET 10 Desktop Runtime gerekir; framework-dependent paket)."
+  )
+  Set-Content -Path (Join-Path $dir 'DEVELOPMENT-TEST-ONLY.txt') -Value $note -Encoding UTF8
   Compress-Archive -Path "$dir/*" -DestinationPath "$dir.zip" -Force
 }
 dotnet run --project "$root/tools/ShiftTrace.SecurityAudit" -c $Configuration -- hash --dir $art --out (Join-Path $art 'SHA256SUMS.txt')

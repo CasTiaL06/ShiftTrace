@@ -4,9 +4,9 @@
 
 ## Adımlar
 1. **Simulator**'ı açın, senaryoyu seçin (varsayılanlar otomatik dolar), **Başlat**'a basın. "Probe onayını bekle" açıkken Simülatör 45 sn bekler ve ekranda **probe komutunu** gösterir.
-2. Ayrı bir terminalde komutu çalıştırın: `ShiftTrace.EventProbe.exe watch --manifest "<yol>\session.json"`. Probe, manifestteki PID'ler için hook kaydeder ve `probe-ack.json` yazar; senaryo bundan sonra başlar.
+2. Ayrı bir terminalde komutu çalıştırın: `dotnet ShiftTrace.EventProbe.dll watch --manifest "<yol>\session.json"`. Probe, manifestteki PID'ler için hook kaydeder ve `probe-ack.json` yazar; senaryo bundan sonra başlar.
 3. Senaryo bitince Probe'a Ctrl+C yapın (manifest "Finished" olunca da kendiliğinden biter). `probe-recording.json` yazılır.
-4. Simülatörde **Probe çıktısıyla karşılaştır** veya: `ShiftTrace.EventProbe.exe compare --session-dir "<oturum klasörü>"` → `report.json`, `report.csv`.
+4. Simülatörde **Probe çıktısıyla karşılaştır** veya: `dotnet ShiftTrace.EventProbe.dll compare --session-dir "<oturum klasörü>"` → `report.json`, `report.csv`.
 
 ## Olay kaybı deneyleri (Probe seçenekleri)
 | Deney | Komut/Senaryo |
@@ -31,5 +31,10 @@
 - Çoklu monitör senaryosu tek monitörde **ATLANIR** (başarılı sayılmaz). Farklı DPI'lı monitörlerde yerleşim yaklaşık olabilir.
 - Manuel Alt-Tab: yalnızca gözlem; geçişleri siz yaparsınız, sonuçta "eşleşmeyen gözlem" olarak listelenir.
 
-## DLL tabanlı çalıştırma (`package.ps1 -NoAppHost` yedek paketi)
-Pakette `.exe` yoktur: `dotnet ShiftTrace.Simulator.dll` ve `dotnet ShiftTrace.EventProbe.dll watch --manifest "<yol>\session.json"`. Simülatör alt süreçleri de `dotnet` ile başlatır. Bu yol Windows'ta henüz denenmedi.
+## Çalıştırma modeli (FAZ 01A.3): DLL tabanlı, framework-dependent
+Test paketlerinde **yerel `.exe` yoktur**; araçlar `dotnet` ile çalışır (`UseAppHost=false`, .NET 10 Desktop Runtime gerekir):
+```
+dotnet ShiftTrace.Simulator.dll
+dotnet ShiftTrace.EventProbe.dll watch --manifest "<yol>\session.json"
+```
+Simülatör açılırken `dotnet.exe` nedeniyle bir konsol penceresi görünür; bu beklenen ve zararsızdır (kapatmayın). Simülatör alt süreçleri de `dotnet <ShiftTrace.Simulator.dll> --child ...` biçiminde başlatır (`ChildLaunch`). Her komutu ilgili paket klasöründe çalıştırın; Sandbox'ta `dotnet` yeni açılan kabukta PATH'te olmayabilir, tam yolu kullanın: `& "C:\Program Files\dotnet\dotnet.exe" ...`. Bu yol Windows'ta henüz denenmedi (CI sonucu bekleniyor).

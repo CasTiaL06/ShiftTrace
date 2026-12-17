@@ -20,7 +20,12 @@ Kaynak taraması · yönetilen P/Invoke/üye denetimi · yerel PE içe aktarma d
 
 **Sınırlar:** statik denetim çalışma zamanı güvenliğini veya anti-cheat uyumluluğunu kanıtlamaz. GitHub Actions etiketle sabitli (`@v4`); üretimden önce tam commit SHA'sına sabitleyin. Yerel PE içe aktarma ayrıştırıcısı gerçek bir yerel PE üzerinde **test edilemedi** (bu ortamda yok).
 
-## Yerel (native) exe: apphost doğrulaması (FAZ 01A.2)
+## Paketleme modeli (FAZ 01A.3): DLL tabanlı test paketleri
+Geliştirme test paketleri **varsayılan olarak `UseAppHost=false`**, framework-dependent ve win-x64 yayınlanır (`scripts/package.ps1`, CI: `-NoAppHost`). Pakette yerel `.exe`/DLL **olmamalıdır**; CI'da `scripts/audit.ps1 -ExpectNoNative` şunları zorunlu kılar: herhangi bir `.exe` (yönetilen olsa bile), herhangi bir yerel PE ve self-contained çalışma modeli **FAIL**; her pakette `*.runtimeconfig.json` bulunmalı ve `Microsoft.*` 10.x framework'ünü (self-contained işareti olmadan) göstermelidir. Kaynak, bağımlılık, yönetilen assembly (P/Invoke ve üye çağrıları) ve SHA-256 denetimleri aynen sürer. Aşağıdaki apphost doğrulayıcısı **nihai dağıtım aşamasında yeniden değerlendirilmek üzere korunur** (`-WithAppHost` + `audit.ps1` şablon doğrulaması).
+
+> A.2 CI bulgusu: Windows'ta üretilen gerçek apphost'larda doğrulayıcı `.reloc son bölüm değil` ile reddetti. Bu, Windows'un kaynak güncellemesi sonrası bölüm sıralamasına dair varsayımımın (".rsrc, .reloc'tan önce") yanlış olduğunu gösteriyor. Doğrulayıcı bu aşamada DEĞİŞTİRİLMEDİ; nihai dağıtımda yeniden ele alınacak.
+
+## Yerel (native) exe: apphost doğrulaması (FAZ 01A.2; şu an test paketlerinde kullanılmıyor)
 Yayınlanan `ShiftTrace.Simulator.exe` ve `ShiftTrace.EventProbe.exe` standart .NET **apphost** dosyalarıdır. Standart apphost KERNEL32'den `LoadLibraryExW`, `LoadLibraryA` ve `GetProcAddress` içe aktarır (kaynak: dotnet/runtime `release/10.0`, `hostmisc/pal.windows.cpp` içindeki `pal::get_current_os_rid_platform`: `LoadLibraryA("ntdll.dll")` + `GetProcAddress(..., "RtlGetVersion")`; apphost `hostmisc`'e bağlanır). Bu yüzden bu üç içe aktarma **yalnızca doğrulanmış** apphost'ta hoşgörülür.
 
 **Ad veya yanındaki .dll doğrulama değildir** (taklit edilebilir). Kural: yerel her `.exe`, SDK'nın apphost **şablonuyla** yapısal olarak karşılaştırılır (`ApphostVerifier`):
@@ -32,4 +37,4 @@ Yayınlanan `ShiftTrace.Simulator.exe` ve `ShiftTrace.EventProbe.exe` standart .
 - İsteğe bağlı SHA-256 pini: `trustedApphostTemplates` (varsayılan bilgi amaçlı; `requirePinnedApphostTemplate=true` ile zorunlu olur). Şablonun kendi kökeni (SDK kurulumu) bu doğrulamanın dışındadır; şablon imzasızdır (Authenticode yok).
 - Hoşgörü kapsamı: doğrulanmış apphost + `apphostTolerated` listesindeki 3 işlev + **yalnızca KERNEL32.dll**. Apphost'taki diğer her yasaklı içe aktarma, doğrulanmamış yerel dosyalardaki ve uygulama kodundaki (P/Invoke dahil) `LoadLibraryA/W` **reddedilir**.
 
-**Yedek yol:** `scripts/package.ps1 -NoAppHost` (`UseAppHost=false`): pakette hiç yerel `.exe` olmaz; araçlar `dotnet ShiftTrace.<Araç>.dll` ile çalışır. Simülatör için bir konsol penceresi (dotnet.exe) açılır ve `dotnet` PATH'te olmalıdır.
+**Varsayılan yol (A.3):** `scripts/package.ps1` (`-NoAppHost` ile aynı): pakette hiç yerel `.exe` olmaz; araçlar `dotnet ShiftTrace.<Araç>.dll` ile çalışır. Simülatör için bir konsol penceresi (dotnet.exe) açılır ve `dotnet` gerekir. Apphost'lu paket için `-WithAppHost`.

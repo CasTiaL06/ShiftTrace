@@ -8,4 +8,9 @@
     <MappedFolder><HostFolder>C:\ShiftTraceTest\packages</HostFolder><SandboxFolder>C:\ShiftTraceTest\packages</SandboxFolder><ReadOnly>true</ReadOnly></MappedFolder>
     <MappedFolder><HostFolder>C:\ShiftTraceTest\results</HostFolder><SandboxFolder>C:\ShiftTraceTest\results</SandboxFolder><ReadOnly>false</ReadOnly></MappedFolder>
   </MappedFolders>
+  <!-- Açılışta yalnızca bir PowerShell penceresi açar (paketler klasöründe). Paketler DLL tabanlıdır: dotnet.exe ile çalıştırın;
+       .NET 10 Desktop Runtime önceden kurulmalıdır (docs/ISOLATED-TESTING.md). -->
+  <LogonCommand>
+    <Command>powershell.exe -NoExit -Command "Set-Location C:\ShiftTraceTest\packages; Get-ChildItem"</Command>
+  </LogonCommand>
 </Configuration>

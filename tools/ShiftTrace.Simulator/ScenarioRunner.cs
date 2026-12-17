@@ -162,13 +162,11 @@ internal sealed class ScenarioRunner
     {
         var host = Environment.ProcessPath ?? throw new InvalidOperationException("Süreç yolu yok");
         var psi = new ProcessStartInfo(host) { UseShellExecute = false };
-        // UseAppHost=false (DLL tabanlı) dağıtımda çalışan süreç "dotnet"tir: uygulama dll'i ilk argüman olmalı.
-        if (string.Equals(Path.GetFileNameWithoutExtension(host), "dotnet", StringComparison.OrdinalIgnoreCase))
-            psi.ArgumentList.Add(System.Reflection.Assembly.GetEntryAssembly()?.Location ?? throw new InvalidOperationException("Giriş assembly yolu yok"));
-        foreach (var a in new[] { "--child", mode, "--session-dir", _dir, "--session-id", _sessionId, "--lifetime-ms", lifetimeMs.ToString(), "--count", count.ToString() })
-            psi.ArgumentList.Add(a);
-        if (_waitForProbe) psi.ArgumentList.Add("--require-ack");
-        if (shutdownWhileOpen) psi.ArgumentList.Add("--shutdown-while-open");
+        var childArgs = new List<string> { "--child", mode, "--session-dir", _dir, "--session-id", _sessionId, "--lifetime-ms", lifetimeMs.ToString(), "--count", count.ToString() };
+        if (_waitForProbe) childArgs.Add("--require-ack");
+        if (shutdownWhileOpen) childArgs.Add("--shutdown-while-open");
+        // DLL tabanlı dağıtımda host "dotnet"tir: giriş dll'i ilk argüman olarak eklenir (bkz. ChildLaunch).
+        foreach (var a in ChildLaunch.BuildArguments(host, System.Reflection.Assembly.GetEntryAssembly()?.Location, childArgs)) psi.ArgumentList.Add(a);
         var p = Process.Start(psi) ?? throw new InvalidOperationException("Alt süreç başlatılamadı");
         _pids.Add(p.Id);
         WriteManifest(false);   // Probe yeni PID için hook kaydeder; alt süreç ack gelene kadar pencere açmaz

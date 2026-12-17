@@ -27,7 +27,7 @@ Pasif, salt okunur bir **Windows pencere teşhis** uygulaması. Bu depo şu an *
 ./scripts/package.ps1
 ./scripts/audit.ps1 -BinDirs (Get-ChildItem artifacts/packages -Directory).FullName
 ```
-Çalıştırma (izole ortamda): `docs/SIMULATOR-GUIDE.md`.
+Test paketleri **DLL tabanlıdır** (yerel `.exe` yok; framework-dependent, .NET 10 Desktop Runtime gerekir): `dotnet ShiftTrace.Simulator.dll`, `dotnet ShiftTrace.EventProbe.dll ...`. Çalıştırma (yalnızca izole ortamda): `docs/SIMULATOR-GUIDE.md`.
 
 ## Marka
 Proje adı **ShiftTrace**'dir. Önceki araştırma raporu arşiv olarak ayrıdır ve bu depoda kullanılmaz.

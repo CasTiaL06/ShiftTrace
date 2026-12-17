@@ -11,8 +11,11 @@ Gereksinimler (Microsoft belgeleri): Windows 11 veya Windows 10 (build 18305+/19
 1. Özelliği kendiniz etkinleştirin (Windows Özellikleri → Windows Sandbox) ve gerekirse yeniden başlatın.
 2. `C:\ShiftTraceTest\packages` altına `artifacts/packages` içindeki iki portable klasörü ve .NET 10 Desktop Runtime kurulumunu koyun; `C:\ShiftTraceTest\results` **boş** bir klasör olsun.
 3. `scripts/ShiftTrace-Sandbox.wsb` dosyasını açın (ağ ve GPU kapalı, panoya yönlendirme kapalı).
-4. Sandbox içinde .NET 10 Desktop Runtime'ı kurun (framework-dependent paketler için; ağ kapalıysa kurulum dosyasını `packages` klasörüne önceden koyun).
-5. `docs/SIMULATOR-GUIDE.md` adımlarını uygulayın. Bitince `%LOCALAPPDATA%\ShiftTrace\sessions` klasörünü `C:\ShiftTraceTest\results` içine kopyalayın; Sandbox kapanınca her şey silinir.
+4. Sandbox içinde **.NET 10 Desktop Runtime (x64)** kurun (paketler framework-dependent ve DLL tabanlıdır; çalışma zamanı pakette YOKTUR; ağ kapalıysa kurulum dosyasını `packages` klasörüne önceden koyun).
+5. İki PowerShell penceresi açın (Sandbox açılışında `packages` klasöründe bir PowerShell kendiliğinden açılır). Paketler DLL tabanlıdır; `dotnet` tam yoluyla çalıştırın:
+   - Simülatör: `& "C:\Program Files\dotnet\dotnet.exe" .\ShiftTrace.Simulator-portable-DEVELOPMENT-TEST-ONLY\ShiftTrace.Simulator.dll`
+   - Probe (Simülatör'ün gösterdiği manifest yoluyla): `& "C:\Program Files\dotnet\dotnet.exe" .\ShiftTrace.EventProbe-portable-DEVELOPMENT-TEST-ONLY\ShiftTrace.EventProbe.dll watch --manifest "<yol>\session.json"`
+6. Ayrıntılı adımlar için `docs/SIMULATOR-GUIDE.md`. Bitince `%LOCALAPPDATA%\ShiftTrace\sessions` klasörünü `C:\ShiftTraceTest\results` içine kopyalayın; Sandbox kapanınca her şey silinir.
 
 ## Seçenek 2: Hyper-V sanal makine
 Temiz bir Windows (Steam/anti-cheat yok), denetim noktası alın, ağ adaptörünü kaldırın, dosyaları ISO/sanal disk ile taşıyın. Çoklu monitör için sanal makine sınırları geçerlidir.

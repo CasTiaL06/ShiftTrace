@@ -44,7 +44,7 @@ public partial class MainWindow : Window
 
         string id = DateTime.UtcNow.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N")[..6];
         _sessionDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ShiftTrace", "sessions", id);
-        ProbeCommandBox.Text = $"ShiftTrace.EventProbe.exe watch --manifest \"{Path.Combine(_sessionDir, "session.json")}\"";
+        ProbeCommandBox.Text = $"dotnet ShiftTrace.EventProbe.dll watch --manifest \"{Path.Combine(_sessionDir, "session.json")}\"";
         ExpectedList.Items.Clear(); ActionList.Items.Clear(); FailureList.Items.Clear(); ReportBox.Clear();
         StartButton.IsEnabled = false; StopButton.IsEnabled = true; CompareButton.IsEnabled = false; ExportButton.IsEnabled = false;
         _cts = new CancellationTokenSource();

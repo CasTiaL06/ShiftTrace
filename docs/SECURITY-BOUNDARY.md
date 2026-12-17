@@ -25,3 +25,5 @@ Yalnızca `WINEVENT_OUTOFCONTEXT` (+`SKIPOWNPROCESS`); `hmodWinEventProc` daima 
 
 ## Yerel exe (apphost) kuralı
 Yerel bir `.exe`, ancak SDK'nın apphost şablonuyla yapısal olarak doğrulanırsa kabul edilir; ad ve yan dll yetmez (bkz. DEPENDENCY-AUDIT.md). `LoadLibraryA/W` yasağı genel olarak sürer; yalnızca doğrulanmış apphost'taki KERNEL32 yükleyici içe aktarmaları hoşgörülür. Bu, anti-cheat güvencesi değil, yayın paketinin içeriği hakkında bir bütünlük denetimidir.
+
+**FAZ 01A.3:** test paketleri DLL tabanlı olduğundan CI'da yerel `.exe`/DLL beklenmez ve bulunursa FAIL verir (`audit.ps1 -ExpectNoNative`). Apphost doğrulayıcısı ve politikası nihai dağıtım için korunur; güvenlik politikasında gevşetme veya yeni istisna yoktur.

@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Text.Json;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
@@ -34,7 +35,7 @@ public static class Audits
     }
 
     /// <summary>Derlenmiş çıktı denetimi: P/Invoke, yasaklı üyeler, dinamik çözümleme, yerel PE, beklenmeyen dosyalar.</summary>
-    public static CheckResult BinaryScan(IEnumerable<string> dirs, AuditPolicy policy, IReadOnlyList<string>? apphostTemplates = null)
+    public static CheckResult BinaryScan(IEnumerable<string> dirs, AuditPolicy policy, IReadOnlyList<string>? apphostTemplates = null, bool expectNoNative = false)
     {
         var templates = apphostTemplates ?? Array.Empty<string>();
         string? inconclusive = null;
@@ -48,6 +49,9 @@ public static class Audits
             var ext = Path.GetExtension(file).ToLowerInvariant();
             if (policy.ForbiddenFileExtensions.Contains(ext))
             { findings.Add(new("binary-scan", Severity.Failure, file, $"Yasaklı dosya türü ({ext}): sürücü/kernel bileşeni olabilir.")); continue; }
+            // DLL tabanlı (UseAppHost=false) pakette hiçbir .exe beklenmez: yönetilen olsa bile.
+            if (expectNoNative && ext == ".exe")
+            { findings.Add(new("binary-scan", Severity.Failure, file, "DLL tabanlı pakette .exe beklenmez (UseAppHost=false olmalı).")); continue; }
             if (ext is not (".dll" or ".exe")) continue;
             count++;
             bool managed;
@@ -74,6 +78,8 @@ public static class Audits
             }
             else
             {
+                if (expectNoNative)
+                { findings.Add(new("binary-scan", Severity.Failure, file, "DLL tabanlı pakette yerel (native) dosya beklenmez.")); continue; }
                 bool allowed = policy.AllowedNativeFiles.Any(a => string.Equals(a, name, StringComparison.OrdinalIgnoreCase));
                 ApphostVerification? v = null;
                 if (!allowed)
@@ -103,6 +109,45 @@ public static class Audits
         }
         findings.Add(new("binary-scan", Severity.Info, "-", $"{count} ikili dosya incelendi."));
         return new("binary-scan", inconclusive is null, inconclusive, findings);
+    }
+
+    /// <summary>Framework-dependent .NET 10 çalışma modeli: her paket klasöründe runtimeconfig.json, Microsoft.* 10.x framework, self-contained işareti yok.</summary>
+    public static CheckResult PackageModel(IEnumerable<string> dirs)
+    {
+        var findings = new List<Finding>();
+        var existing = dirs.Where(Directory.Exists).ToList();
+        if (existing.Count == 0) return new("package-model", false, "Denetlenecek paket klasörü yok.", findings);
+        const string suffix = ".runtimeconfig.json";
+        foreach (var dir in existing)
+        {
+            var cfgs = Directory.EnumerateFiles(dir, "*" + suffix, SearchOption.TopDirectoryOnly).ToList();
+            if (cfgs.Count == 0) { findings.Add(new("package-model", Severity.Failure, dir, "runtimeconfig.json yok; framework-dependent çalışma modeli doğrulanamadı.")); continue; }
+            foreach (var cfg in cfgs)
+            {
+                string stem = Path.GetFileName(cfg)[..^suffix.Length];
+                if (!File.Exists(Path.Combine(dir, stem + ".dll"))) findings.Add(new("package-model", Severity.Failure, cfg, $"Yanında {stem}.dll yok."));
+                try
+                {
+                    using var doc = JsonDocument.Parse(File.ReadAllText(cfg));
+                    var ro = doc.RootElement.GetProperty("runtimeOptions");
+                    if (ro.TryGetProperty("includedFrameworks", out _)) findings.Add(new("package-model", Severity.Failure, cfg, "Self-contained işareti (includedFrameworks) var; framework-dependent bekleniyor."));
+                    var fws = new List<JsonElement>();
+                    if (ro.TryGetProperty("framework", out var f1)) fws.Add(f1);
+                    if (ro.TryGetProperty("frameworks", out var fa) && fa.ValueKind == JsonValueKind.Array) fws.AddRange(fa.EnumerateArray());
+                    if (fws.Count == 0) findings.Add(new("package-model", Severity.Failure, cfg, "Framework başvurusu yok."));
+                    foreach (var f in fws)
+                    {
+                        string fname = f.GetProperty("name").GetString() ?? "", ver = f.GetProperty("version").GetString() ?? "";
+                        if (fname.StartsWith("Microsoft.", StringComparison.Ordinal) && ver.StartsWith("10.", StringComparison.Ordinal))
+                            findings.Add(new("package-model", Severity.Info, cfg, $"Framework-dependent: {fname} {ver}"));
+                        else findings.Add(new("package-model", Severity.Failure, cfg, $"Beklenmeyen framework: {fname} {ver} (Microsoft.* 10.x bekleniyor)."));
+                    }
+                }
+                catch (Exception ex) when (ex is JsonException or KeyNotFoundException or IOException or InvalidOperationException)
+                { findings.Add(new("package-model", Severity.Failure, cfg, "runtimeconfig.json okunamadı/geçersiz: " + ex.Message)); }
+            }
+        }
+        return new("package-model", true, null, findings);
     }
 
     /// <summary>Bağımlılıklar: tam sürüm sabitleme, politika kaydı, lisans listesi, üretim projelerinde paket yasağı.</summary>
